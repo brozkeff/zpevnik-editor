@@ -4,6 +4,22 @@ Formát vychází z [Keep a Changelog](https://keepachangelog.com/cs/1.1.0/) a p
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-26
+
+### Added
+
+- Historie neuložených změn (`history.py`) s tlačítky **Zpět (Undo)** a **Vpřed (Redo)** v horní liště a dynamickými tooltipy zobrazujícími přesný popis vracené/obnovované změny.
+- Klikatelný indikátor **Neuložené změny** ve stavové liště dole otevírající dialog se seznamem všech neuložených změn v pořadí od posledního uložení.
+- Originální ikona aplikace (`app_icon.ico` / `app_icon.png`) a sada 16×16 UI ikon na tlačítkách (generované skriptem `scripts/generate_assets.py` bez externích závislostí).
+- Výraznější stylování a větší rozestupy záložek (`TNotebook.Tab`).
+- Podpora pro PyInstaller `--onefile` (`paths.py`): assety se čtou z `_MEIPASS`, uživatelská složka `exporty/` zůstává mimo dočasný kontejner vedle spustitelného `.exe`.
+- Build skript `scripts/build_exe.ps1` pro zkompilování `ZpevnikEditor.exe` do `dist/` a zabalení do distribučního ZIP archivu v `release/` (včetně `LICENSE`, `README.md` a `CHANGELOG.md`).
+- Licence **EUPL-1.2** (`LICENSE`, `pyproject.toml`).
+
+### Changed
+
+- Záložka **Sloučit (A + B)** již automaticky nepředvyplňuje žádné XML soubory do polí Export A / Export B.
+
 ## [0.2.0] - 2026-12-26
 
 ### Added
