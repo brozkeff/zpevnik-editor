@@ -29,7 +29,7 @@ class EditorApp(tk.Tk):
 
         self._backup_manager = BackupManager(exports_root=exports_root)
         self._db = Database()
-        self._dirty = False
+        self._unsaved_changes = 0
 
         self._build_menu()
         self._build_toolbar()
@@ -37,7 +37,10 @@ class EditorApp(tk.Tk):
         self._build_statusbar()
 
         self.protocol("WM_DELETE_WINDOW", self._on_close)
-        self._auto_load_latest()
+        self.backups_tab.refresh()
+        self.merge_tab.refresh_export_choices()
+        self._update_header()
+        self.after(0, self._prompt_open_on_startup)
 
     def _build_menu(self) -> None:
         menubar = tk.Menu(self)
@@ -132,15 +135,26 @@ class EditorApp(tk.Tk):
         self.notebook.add(self.adb_tab, text="WSA / ADB")
 
     def _build_statusbar(self) -> None:
-        self.status_var = tk.StringVar(value="Připraveno")
-        bar = ttk.Label(
-            self, textvariable=self.status_var, relief=tk.SUNKEN, anchor=tk.W, padding=4
+        status_frame = ttk.Frame(self, relief=tk.SUNKEN)
+        status_frame.pack(fill=tk.X, side=tk.BOTTOM)
+
+        self.status_var = tk.StringVar(value="Připraveno — vyberte XML soubor k otevření")
+        ttk.Label(
+            status_frame, textvariable=self.status_var, anchor=tk.W, padding=(6, 4)
+        ).pack(side=tk.LEFT, fill=tk.X, expand=True)
+
+        ttk.Separator(status_frame, orient=tk.VERTICAL).pack(side=tk.LEFT, fill=tk.Y, pady=2)
+
+        self.unsaved_var = tk.StringVar(value="Vše uloženo")
+        self.unsaved_label = ttk.Label(
+            status_frame, textvariable=self.unsaved_var, anchor=tk.E, padding=(8, 4)
         )
-        bar.pack(fill=tk.X, side=tk.BOTTOM)
+        self.unsaved_label.pack(side=tk.RIGHT)
 
     def _update_header(self) -> None:
         name = str(self._db.source_path) if self._db.source_path else "(nová databáze)"
-        dirty_mark = " *" if self._dirty else ""
+        has_unsaved = self._unsaved_changes > 0
+        dirty_mark = " *" if has_unsaved else ""
         self.title(f"Editor Zpěvník / Zpěvník+ v{__version__} — {name}{dirty_mark}")
         self.file_label.configure(
             text=(
@@ -148,28 +162,29 @@ class EditorApp(tk.Tk):
                 f"{len(self._db.playlists)} playlistů"
             )
         )
+        if has_unsaved:
+            self.unsaved_var.set(f"Neuložené změny: {self._unsaved_changes} *")
+            self.unsaved_label.configure(foreground="#b00020")
+        else:
+            self.unsaved_var.set("Vše uloženo")
+            self.unsaved_label.configure(foreground="")
 
     def _mark_dirty(self, message: str) -> None:
-        self._dirty = True
+        self._unsaved_changes += 1
         self.status_var.set(message)
         self.playlists_tab.refresh_all()
         self._update_header()
 
     def _confirm_discard_if_dirty(self) -> bool:
-        if not self._dirty:
+        if self._unsaved_changes == 0:
             return True
         return messagebox.askyesno(
             "Neuložené změny",
-            "Máte neuložené změny. Pokračovat bez uložení?",
+            f"Máte {self._unsaved_changes} neuložených změn. Pokračovat bez uložení?",
         )
 
-    def _auto_load_latest(self) -> None:
-        files = self._backup_manager.discover_export_files()
-        if files:
-            self.open_file(files[0], confirm_dirty=False)
-        else:
-            self.backups_tab.refresh()
-            self._update_header()
+    def _prompt_open_on_startup(self) -> None:
+        self._open_dialog()
 
     def open_file(self, path: Path, confirm_dirty: bool = True) -> None:
         if confirm_dirty and not self._confirm_discard_if_dirty():
@@ -181,7 +196,7 @@ class EditorApp(tk.Tk):
             return
 
         self._db = db
-        self._dirty = False
+        self._unsaved_changes = 0
         self.songs_tab.refresh_all()
         self.playlists_tab.refresh_all()
         self.validation_tab.run_validation()
@@ -217,7 +232,7 @@ class EditorApp(tk.Tk):
                 note=f"Automatická záloha před uložením {target.name}",
             )
         save_database(self._db, target)
-        self._dirty = False
+        self._unsaved_changes = 0
         self.backups_tab.refresh()
         self.merge_tab.refresh_export_choices()
         self._update_header()
@@ -240,7 +255,7 @@ class EditorApp(tk.Tk):
             self._backup_manager.create_backup(target, reason="before-overwrite")
         save_database(self._db, target)
         self._db.source_path = target
-        self._dirty = False
+        self._unsaved_changes = 0
         self.backups_tab.refresh()
         self.merge_tab.refresh_export_choices()
         self._update_header()

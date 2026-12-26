@@ -6,7 +6,19 @@ import tkinter as tk
 from collections.abc import Callable
 from tkinter import messagebox, ttk
 
+from zpevnik_editor.chords import find_chord_spans
 from zpevnik_editor.models import Database, Song, SongKey, normalize_groupname
+from zpevnik_editor.sorting import cycle_sort_state, czech_sort_key, sort_heading_text
+
+_SONG_COLUMNS: tuple[tuple[str, str, int, str], ...] = (
+    ("title", "Název", 230, tk.W),
+    ("author", "Autor", 150, tk.W),
+    ("source", "Zdroj", 110, tk.W),
+    ("id", "ID", 110, tk.W),
+    ("step", "Step", 45, tk.CENTER),
+    ("yt", "YT", 35, tk.CENTER),
+)
+_SONG_COL_LABELS = {col: label for col, label, _, _ in _SONG_COLUMNS}
 
 
 class SongsTab(ttk.Frame):
@@ -24,6 +36,11 @@ class SongsTab(ttk.Frame):
         self._selected_key: SongKey | None = None
         self._row_keys: dict[str, SongKey] = {}
         self._suppress_select = False
+        self._sort_col: str | None = None
+        self._sort_desc = False
+        self._visible_cols: set[str] = {col for col, _, _, _ in _SONG_COLUMNS}
+        self._col_vars: dict[str, tk.BooleanVar] = {}
+        self._highlight_after_id: str | None = None
 
         self._build_ui()
 
@@ -66,27 +83,23 @@ class SongsTab(ttk.Frame):
         tree_frame = ttk.Frame(left)
         tree_frame.pack(fill=tk.BOTH, expand=True)
 
-        cols = ("title", "author", "source", "id", "step", "yt")
+        cols = tuple(col for col, _, _, _ in _SONG_COLUMNS)
         self.tree = ttk.Treeview(tree_frame, columns=cols, show="headings", selectmode="browse")
-        self.tree.heading("title", text="Název")
-        self.tree.heading("author", text="Autor")
-        self.tree.heading("source", text="Zdroj")
-        self.tree.heading("id", text="ID")
-        self.tree.heading("step", text="Step")
-        self.tree.heading("yt", text="YT")
-
-        self.tree.column("title", width=230, anchor=tk.W)
-        self.tree.column("author", width=150, anchor=tk.W)
-        self.tree.column("source", width=110, anchor=tk.W)
-        self.tree.column("id", width=110, anchor=tk.W)
-        self.tree.column("step", width=45, anchor=tk.CENTER)
-        self.tree.column("yt", width=35, anchor=tk.CENTER)
+        for col, label, width, anchor in _SONG_COLUMNS:
+            self.tree.heading(
+                col,
+                text=label,
+                command=lambda c=col: self._on_heading_click(c),
+            )
+            self.tree.column(col, width=width, anchor=anchor)
+            self._col_vars[col] = tk.BooleanVar(value=True)
 
         vsb = ttk.Scrollbar(tree_frame, orient=tk.VERTICAL, command=self.tree.yview)
         self.tree.configure(yscrollcommand=vsb.set)
         self.tree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         vsb.pack(side=tk.RIGHT, fill=tk.Y)
         self.tree.bind("<<TreeviewSelect>>", self._on_tree_select)
+        self.tree.bind("<Button-3>", self._on_tree_right_click)
 
         btn_bar = ttk.Frame(left)
         btn_bar.pack(fill=tk.X, pady=(4, 0))
@@ -161,6 +174,14 @@ class SongsTab(ttk.Frame):
             font=("Consolas", 10),
             undo=True,
         )
+        self.text_widget.tag_configure(
+            "chord",
+            foreground="#0d47a1",
+            font=("Consolas", 10, "bold"),
+        )
+        self.text_widget.bind("<KeyRelease>", self._schedule_highlight)
+        self.text_widget.bind("<<Paste>>", self._schedule_highlight)
+        self.text_widget.bind("<<Cut>>", self._schedule_highlight)
         t_vsb = ttk.Scrollbar(text_frame, orient=tk.VERTICAL, command=self.text_widget.yview)
         t_hsb = ttk.Scrollbar(text_frame, orient=tk.HORIZONTAL, command=self.text_widget.xview)
         self.text_widget.configure(yscrollcommand=t_vsb.set, xscrollcommand=t_hsb.set)
@@ -189,6 +210,86 @@ class SongsTab(ttk.Frame):
         self.refresh_list()
         self._reload_selected()
 
+    def _song_sort_key(self, song: Song, col: str) -> object:
+        if col == "title":
+            return czech_sort_key(song.title)
+        if col == "author":
+            return czech_sort_key(song.author)
+        if col == "source":
+            return czech_sort_key(song.source_type)
+        if col == "id":
+            return czech_sort_key(song.song_id)
+        if col == "step":
+            raw = (song.step or "").strip()
+            if raw and raw.lstrip("-").isdigit():
+                return (0, int(raw))
+            return (1, czech_sort_key(raw))
+        if col == "yt":
+            return 0 if song.youtube else 1
+        return czech_sort_key(song.title)
+
+    def _update_headings(self) -> None:
+        for col, label, _, _ in _SONG_COLUMNS:
+            self.tree.heading(
+                col,
+                text=sort_heading_text(label, col, self._sort_col, self._sort_desc),
+            )
+
+    def _on_heading_click(self, col: str) -> None:
+        self._sort_col, self._sort_desc = cycle_sort_state(self._sort_col, self._sort_desc, col)
+        self._update_headings()
+        self.refresh_list()
+
+    def _clear_sort(self) -> None:
+        self._sort_col = None
+        self._sort_desc = False
+        self._update_headings()
+        self.refresh_list()
+
+    def _toggle_column(self, col: str) -> None:
+        if self._col_vars[col].get():
+            self._visible_cols.add(col)
+        else:
+            if len(self._visible_cols) <= 1:
+                self._col_vars[col].set(True)
+                return
+            self._visible_cols.discard(col)
+        display = [c for c, _, _, _ in _SONG_COLUMNS if c in self._visible_cols]
+        self.tree.configure(displaycolumns=display)
+
+    def _on_tree_right_click(self, event: tk.Event[tk.Misc]) -> None:
+        region = self.tree.identify_region(event.x, event.y)
+        if region != "heading":
+            return
+        menu = tk.Menu(self, tearoff=False)
+        menu.add_command(
+            label="Zrušit řazení (původní pořadí)",
+            command=self._clear_sort,
+            state=tk.NORMAL if self._sort_col is not None else tk.DISABLED,
+        )
+        menu.add_separator()
+        for col, label, _, _ in _SONG_COLUMNS:
+            menu.add_checkbutton(
+                label=f"Zobrazit sloupec: {label}",
+                variable=self._col_vars[col],
+                command=lambda c=col: self._toggle_column(c),
+            )
+        menu.tk_popup(event.x_root, event.y_root)
+
+    def _schedule_highlight(self, _event: object = None) -> None:
+        if self._highlight_after_id is not None:
+            self.after_cancel(self._highlight_after_id)
+        self._highlight_after_id = self.after(120, self._highlight_chords)
+
+    def _highlight_chords(self) -> None:
+        self._highlight_after_id = None
+        self.text_widget.tag_remove("chord", "1.0", tk.END)
+        text = self.text_widget.get("1.0", "end-1c")
+        if not text:
+            return
+        for start, end in find_chord_spans(text):
+            self.text_widget.tag_add("chord", f"1.0+{start}c", f"1.0+{end}c")
+
     def refresh_list(self) -> None:
         db = self._get_db()
         query = self.search_var.get().strip().lower()
@@ -199,8 +300,7 @@ class SongsTab(ttk.Frame):
         self.tree.delete(*self.tree.get_children())
         self._row_keys.clear()
 
-        shown = 0
-        selected_iid: str | None = None
+        filtered: list[tuple[int, Song]] = []
         for idx, song in enumerate(db.songs):
             if source_filter != "(vše)" and song.groupname != source_filter:
                 continue
@@ -210,6 +310,18 @@ class SongsTab(ttk.Frame):
                     haystack = f"{haystack}\n{song.songtext.lower()}"
                 if query not in haystack:
                     continue
+            filtered.append((idx, song))
+
+        if self._sort_col is not None:
+            col = self._sort_col
+            filtered.sort(
+                key=lambda pair: self._song_sort_key(pair[1], col),
+                reverse=self._sort_desc,
+            )
+
+        shown = 0
+        selected_iid: str | None = None
+        for idx, song in filtered:
             iid = f"s{idx}"
             self._row_keys[iid] = song.key
             self.tree.insert(
@@ -286,6 +398,7 @@ class SongsTab(ttk.Frame):
 
         self.text_widget.delete("1.0", tk.END)
         self.text_widget.insert("1.0", song.songtext)
+        self._highlight_chords()
 
         pls = db.playlists_referencing(song.key)
         if pls:
