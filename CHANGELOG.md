@@ -4,6 +4,22 @@ Formát vychází z [Keep a Changelog](https://keepachangelog.com/cs/1.1.0/) a p
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-26
+
+### Added
+
+- České abecední řazení (collation, `sorting.py`) v seznamu písní i v dialogu **Přidat píseň do playlistu** — kliknutí na záhlaví sloupce přepíná vzestupně / sestupně s šipkou (`▲`/`▼`).
+- Kontextové menu pravého tlačítka na záhlaví sloupců pro zrušení řazení (návrat do původního pořadí) a skrytí/zobrazení jednotlivých sloupců.
+- Barevné zvýraznění akordů v editoru textu písně (`chords.py`): samostatné řádky s akordy bez textu, samostatné řádky s akordy v hranatých závorkách i inline akordy v textu (`[Emi]`, `[A]`, `[H7]`…).
+- Drag & drop přetahování písní pro změnu pořadí v záložce **Playlisty** (doplňuje tlačítka Nahoru/Dolů).
+- Kontextové menu pravého tlačítka na záhlaví sloupce v playlistu pro hromadné přerovnání celého playlistu podle zvoleného sloupce s explicitním potvrzením uživatelem (běžné kliknutí na záhlaví playlist neřadí).
+- Počítadlo neuložených změn ve stavové liště dole a indikátor `*` u názvu souboru v záhlaví okna i horní liště.
+- `AGENTS.md` s pravidly vývoje, verzování, testování a commitování.
+
+### Changed
+
+- Při spuštění aplikace se již automaticky neotvírá poslední XML soubor, ale zobrazí se dialog pro výběr souboru.
+
 ## [0.1.0] - 2026-12-26
 
 ### Added
