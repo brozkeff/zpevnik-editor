@@ -294,10 +294,6 @@ class MergeTab(ttk.Frame):
         files = [str(p) for p in self._backup_manager.discover_export_files()]
         self.combo_a["values"] = files
         self.combo_b["values"] = files
-        if not self.path_a_var.get() and len(files) >= 2:
-            self.path_a_var.set(files[1])
-        if not self.path_b_var.get() and len(files) >= 1:
-            self.path_b_var.set(files[0])
 
     def _browse(self, target_var: tk.StringVar) -> None:
         path = filedialog.askopenfilename(

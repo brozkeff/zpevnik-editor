@@ -6,6 +6,7 @@ import tkinter as tk
 from collections.abc import Callable
 from tkinter import messagebox, simpledialog, ttk
 
+from zpevnik_editor.gui.icons import IconManager
 from zpevnik_editor.models import Database, Playlist, PlaylistEntry, Song, SongKey
 from zpevnik_editor.sorting import cycle_sort_state, czech_sort_key, sort_heading_text
 
@@ -170,13 +171,15 @@ class PlaylistsTab(ttk.Frame):
         self,
         parent: ttk.Notebook,
         get_db: Callable[[], Database],
-        on_modified: Callable[[str], None],
+        on_modified: Callable[[str, Database], None],
         on_open_song: Callable[[SongKey], None],
+        icons: IconManager | None = None,
     ) -> None:
         super().__init__(parent, padding=6)
         self._get_db = get_db
         self._on_modified = on_modified
         self._on_open_song = on_open_song
+        self._icons = icons
         self._selected_pl_id: str | None = None
         self._drag_source_idx: int | None = None
         self._drag_moved = False
@@ -214,11 +217,28 @@ class PlaylistsTab(ttk.Frame):
 
         pl_btns = ttk.Frame(left)
         pl_btns.pack(fill=tk.X, pady=(4, 0))
-        ttk.Button(pl_btns, text="Nový", command=self._new_playlist).pack(side=tk.LEFT)
-        ttk.Button(pl_btns, text="Upravit", command=self._rename_playlist).pack(
-            side=tk.LEFT, padx=4
-        )
-        ttk.Button(pl_btns, text="Smazat", command=self._delete_playlist).pack(side=tk.LEFT)
+        add_ico = self._icons.get("add") if self._icons else None
+        edit_ico = self._icons.get("edit") if self._icons else None
+        del_ico = self._icons.get("delete") if self._icons else None
+        up_ico = self._icons.get("up") if self._icons else None
+        down_ico = self._icons.get("down") if self._icons else None
+        ttk.Button(
+            pl_btns, text=" Nový", image=add_ico or "", compound=tk.LEFT, command=self._new_playlist
+        ).pack(side=tk.LEFT)
+        ttk.Button(
+            pl_btns,
+            text=" Upravit",
+            image=edit_ico or "",
+            compound=tk.LEFT,
+            command=self._rename_playlist,
+        ).pack(side=tk.LEFT, padx=4)
+        ttk.Button(
+            pl_btns,
+            text=" Smazat",
+            image=del_ico or "",
+            compound=tk.LEFT,
+            command=self._delete_playlist,
+        ).pack(side=tk.LEFT)
 
         # Pravý panel: písně ve vybraném playlistu
         right = ttk.Frame(paned, padding=(6, 0, 0, 0))
@@ -257,12 +277,34 @@ class PlaylistsTab(ttk.Frame):
 
         e_btns = ttk.Frame(right)
         e_btns.pack(fill=tk.X, pady=(4, 0))
-        ttk.Button(e_btns, text="Přidat píseň...", command=self._add_songs).pack(side=tk.LEFT)
-        ttk.Button(e_btns, text="Odebrat", command=self._remove_entry).pack(side=tk.LEFT, padx=4)
-        ttk.Button(e_btns, text="Nahoru", command=lambda: self._move_entry(-1)).pack(side=tk.LEFT)
-        ttk.Button(e_btns, text="Dolů", command=lambda: self._move_entry(1)).pack(
-            side=tk.LEFT, padx=4
-        )
+        ttk.Button(
+            e_btns,
+            text=" Přidat píseň...",
+            image=add_ico or "",
+            compound=tk.LEFT,
+            command=self._add_songs,
+        ).pack(side=tk.LEFT)
+        ttk.Button(
+            e_btns,
+            text=" Odebrat",
+            image=del_ico or "",
+            compound=tk.LEFT,
+            command=self._remove_entry,
+        ).pack(side=tk.LEFT, padx=4)
+        ttk.Button(
+            e_btns,
+            text=" Nahoru",
+            image=up_ico or "",
+            compound=tk.LEFT,
+            command=lambda: self._move_entry(-1),
+        ).pack(side=tk.LEFT)
+        ttk.Button(
+            e_btns,
+            text=" Dolů",
+            image=down_ico or "",
+            compound=tk.LEFT,
+            command=lambda: self._move_entry(1),
+        ).pack(side=tk.LEFT, padx=4)
         ttk.Button(e_btns, text="Deduplikovat", command=self._dedup_playlist).pack(side=tk.LEFT)
 
     def refresh_all(self) -> None:
@@ -352,10 +394,11 @@ class PlaylistsTab(ttk.Frame):
         if db.find_playlist(pid) is not None:
             messagebox.showerror("Kolize ID", f"Playlist s ID '{pid}' už existuje.")
             return
+        before = db.copy()
         db.playlists.append(Playlist(playlist_id=pid, title=title))
         self._selected_pl_id = pid
         self.refresh_all()
-        self._on_modified(f"Vytvořen playlist '{title}'")
+        self._on_modified(f"Vytvořen playlist '{title}'", before)
 
     def _rename_playlist(self) -> None:
         pl = self._current_playlist()
@@ -376,11 +419,12 @@ class PlaylistsTab(ttk.Frame):
         if new_id != pl.playlist_id and db.find_playlist(new_id) is not None:
             messagebox.showerror("Kolize ID", f"Playlist s ID '{new_id}' už existuje.")
             return
+        before = db.copy()
         pl.title = new_title.strip()
         pl.playlist_id = new_id
         self._selected_pl_id = new_id
         self.refresh_all()
-        self._on_modified(f"Upraven playlist '{pl.title}'")
+        self._on_modified(f"Upraven playlist '{pl.title}'", before)
 
     def _delete_playlist(self) -> None:
         pl = self._current_playlist()
@@ -391,19 +435,22 @@ class PlaylistsTab(ttk.Frame):
         ):
             return
         db = self._get_db()
+        before = db.copy()
         db.playlists = [p for p in db.playlists if p.playlist_id != pl.playlist_id]
         self._selected_pl_id = None
         self.refresh_all()
-        self._on_modified(f"Smazán playlist '{pl.title}'")
+        self._on_modified(f"Smazán playlist '{pl.title}'", before)
 
     def _add_songs(self) -> None:
         pl = self._current_playlist()
         if pl is None:
             return
-        dlg = _AddSongDialog(self, self._get_db())
+        db = self._get_db()
+        dlg = _AddSongDialog(self, db)
         self.wait_window(dlg)
         if not dlg.result:
             return
+        before = db.copy()
         existing = {e.key for e in pl.entries}
         added = 0
         for key in dlg.result:
@@ -413,7 +460,7 @@ class PlaylistsTab(ttk.Frame):
                 added += 1
         self.refresh_all()
         if added:
-            self._on_modified(f"Do playlistu '{pl.title}' přidáno {added} písní")
+            self._on_modified(f"Do playlistu '{pl.title}' přidáno {added} písní", before)
 
     def _remove_entry(self) -> None:
         pl = self._current_playlist()
@@ -422,9 +469,10 @@ class PlaylistsTab(ttk.Frame):
             return
         idx = int(sel[0])
         if 0 <= idx < len(pl.entries):
+            before = self._get_db().copy()
             pl.entries.pop(idx)
             self.refresh_all()
-            self._on_modified(f"Odebrána píseň z playlistu '{pl.title}'")
+            self._on_modified(f"Odebrána píseň z playlistu '{pl.title}'", before)
 
     def _move_entry(self, delta: int) -> None:
         pl = self._current_playlist()
@@ -435,11 +483,12 @@ class PlaylistsTab(ttk.Frame):
         target = idx + delta
         if not (0 <= target < len(pl.entries)):
             return
+        before = self._get_db().copy()
         pl.entries[idx], pl.entries[target] = pl.entries[target], pl.entries[idx]
         self._refresh_entries()
         self.entries_tree.selection_set(str(target))
         self.entries_tree.see(str(target))
-        self._on_modified(f"Změněno pořadí v playlistu '{pl.title}'")
+        self._on_modified(f"Změněno pořadí v playlistu '{pl.title}'", before)
 
     def _on_entry_drag_start(self, event: tk.Event[tk.Misc]) -> None:
         region = self.entries_tree.identify_region(event.x, event.y)
@@ -486,13 +535,15 @@ class PlaylistsTab(ttk.Frame):
         if not (0 <= dst_idx < len(pl.entries)) or dst_idx == src_idx:
             return
 
+        before = self._get_db().copy()
         entry = pl.entries.pop(src_idx)
         pl.entries.insert(dst_idx, entry)
         self._refresh_entries()
         self.entries_tree.selection_set(str(dst_idx))
         self.entries_tree.see(str(dst_idx))
         self._on_modified(
-            f"Přesunuta píseň v playlistu '{pl.title}' (#{src_idx + 1} → #{dst_idx + 1})"
+            f"Přesunuta píseň v playlistu '{pl.title}' (#{src_idx + 1} → #{dst_idx + 1})",
+            before,
         )
 
     def _on_entries_right_click(self, event: tk.Event[tk.Misc]) -> None:
@@ -554,16 +605,19 @@ class PlaylistsTab(ttk.Frame):
                 return (0, czech_sort_key(song.author))
             return (0, czech_sort_key(song.title))
 
+        before = self._get_db().copy()
         pl.entries.sort(key=entry_key, reverse=desc)
         self._refresh_entries()
         self._on_modified(
-            f"Playlist '{pl.title}' přerovnán podle „{label}“ ({direction})"
+            f"Playlist '{pl.title}' přerovnán podle „{label}“ ({direction})",
+            before,
         )
 
     def _dedup_playlist(self) -> None:
         pl = self._current_playlist()
         if pl is None:
             return
+        before = self._get_db().copy()
         seen: set[SongKey] = set()
         new_entries: list[PlaylistEntry] = []
         removed = 0
@@ -576,6 +630,6 @@ class PlaylistsTab(ttk.Frame):
         pl.entries = new_entries
         self.refresh_all()
         if removed:
-            self._on_modified(f"Odstraněno {removed} duplicit z playlistu '{pl.title}'")
+            self._on_modified(f"Odstraněno {removed} duplicit z playlistu '{pl.title}'", before)
         else:
             messagebox.showinfo("Deduplikace", "Playlist neobsahuje duplicitní písně.")

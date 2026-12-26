@@ -7,6 +7,7 @@ from collections.abc import Callable
 from tkinter import messagebox, ttk
 
 from zpevnik_editor.chords import find_chord_spans
+from zpevnik_editor.gui.icons import IconManager
 from zpevnik_editor.models import Database, Song, SongKey, normalize_groupname
 from zpevnik_editor.sorting import cycle_sort_state, czech_sort_key, sort_heading_text
 
@@ -28,11 +29,13 @@ class SongsTab(ttk.Frame):
         self,
         parent: ttk.Notebook,
         get_db: Callable[[], Database],
-        on_modified: Callable[[str], None],
+        on_modified: Callable[[str, Database], None],
+        icons: IconManager | None = None,
     ) -> None:
         super().__init__(parent, padding=6)
         self._get_db = get_db
         self._on_modified = on_modified
+        self._icons = icons
         self._selected_key: SongKey | None = None
         self._row_keys: dict[str, SongKey] = {}
         self._suppress_select = False
@@ -103,11 +106,30 @@ class SongsTab(ttk.Frame):
 
         btn_bar = ttk.Frame(left)
         btn_bar.pack(fill=tk.X, pady=(4, 0))
-        ttk.Button(btn_bar, text="Nová píseň", command=self._new_song).pack(side=tk.LEFT)
-        ttk.Button(btn_bar, text="Duplikovat jako [local]", command=self._duplicate_local).pack(
-            side=tk.LEFT, padx=4
-        )
-        ttk.Button(btn_bar, text="Smazat píseň", command=self._delete_song).pack(side=tk.LEFT)
+        add_ico = self._icons.get("add") if self._icons else None
+        copy_ico = self._icons.get("copy") if self._icons else None
+        del_ico = self._icons.get("delete") if self._icons else None
+        ttk.Button(
+            btn_bar,
+            text=" Nová píseň",
+            image=add_ico or "",
+            compound=tk.LEFT,
+            command=self._new_song,
+        ).pack(side=tk.LEFT)
+        ttk.Button(
+            btn_bar,
+            text=" Duplikovat jako [local]",
+            image=copy_ico or "",
+            compound=tk.LEFT,
+            command=self._duplicate_local,
+        ).pack(side=tk.LEFT, padx=4)
+        ttk.Button(
+            btn_bar,
+            text=" Smazat píseň",
+            image=del_ico or "",
+            compound=tk.LEFT,
+            command=self._delete_song,
+        ).pack(side=tk.LEFT)
         self.count_label = ttk.Label(btn_bar, text="0 písní")
         self.count_label.pack(side=tk.RIGHT)
 
@@ -439,6 +461,7 @@ class SongsTab(ttk.Frame):
             )
             return
 
+        before = db.copy()
         # Text widget vždy přidává koncový '\n' – odstraníme přesně tento jeden znak.
         new_text = self.text_widget.get("1.0", "end-1c")
         song.title = new_title
@@ -463,10 +486,11 @@ class SongsTab(ttk.Frame):
 
         self.refresh_all()
         extra = f" (přemapováno {remapped} referencí)" if remapped else ""
-        self._on_modified(f"Upravena píseň '{song.title}'{extra}")
+        self._on_modified(f"Upravena píseň '{song.title}'{extra}", before)
 
     def _new_song(self) -> None:
         db = self._get_db()
+        before = db.copy()
         counter = 1
         while db.find_song(SongKey("local", f"nova-pisen-{counter}")) is not None:
             counter += 1
@@ -482,7 +506,7 @@ class SongsTab(ttk.Frame):
         db.songs.append(song)
         self._selected_key = song.key
         self.refresh_all()
-        self._on_modified(f"Přidána píseň '{song.title}'")
+        self._on_modified(f"Přidána píseň '{song.title}'", before)
 
     def _duplicate_local(self) -> None:
         if self._selected_key is None:
@@ -491,6 +515,7 @@ class SongsTab(ttk.Frame):
         orig = db.find_song(self._selected_key)
         if orig is None:
             return
+        before = db.copy()
         base = f"{orig.song_id}-local"
         candidate = base
         counter = 2
@@ -505,7 +530,7 @@ class SongsTab(ttk.Frame):
         db.songs.append(dup)
         self._selected_key = dup.key
         self.refresh_all()
-        self._on_modified(f"Vytvořena lokální kopie '{dup.title}'")
+        self._on_modified(f"Vytvořena lokální kopie '{dup.title}'", before)
 
     def _delete_song(self) -> None:
         if self._selected_key is None:
@@ -520,9 +545,10 @@ class SongsTab(ttk.Frame):
             msg += f"\n\nOdkaz na ni bude odstraněn z {len(pls)} playlistů."
         if not messagebox.askyesno("Smazat píseň", msg):
             return
+        before = db.copy()
         db.songs = [s for s in db.songs if s.key != song.key]
         removed_refs = db.remove_song_references(song.key)
         self._selected_key = None
         self.refresh_all()
         extra = f" (odebráno {removed_refs} referencí z playlistů)" if removed_refs else ""
-        self._on_modified(f"Smazána píseň '{song.title}'{extra}")
+        self._on_modified(f"Smazána píseň '{song.title}'{extra}", before)
