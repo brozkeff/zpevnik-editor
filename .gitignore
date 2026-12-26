@@ -1,0 +1,20 @@
+# Referenční soubory a uživatelská data (mimo git)
+apk/
+exporty/
+*.zpk.xml
+
+# Python / uv
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+
+# Editor / OS
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini
