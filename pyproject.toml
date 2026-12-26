@@ -1,8 +1,9 @@
 [project]
 name = "zpevnik-editor"
-version = "0.2.0"
+version = "0.3.0"
 description = "Tkinter editor, validátor, zálohování a merge XML databází aplikací Zpěvník a Zpěvník+ (Karel Hovorka)."
 readme = "README.md"
+license = "EUPL-1.2"
 requires-python = ">=3.15"
 dependencies = []
 
