@@ -8,18 +8,18 @@ from tkinter import messagebox, ttk
 
 from zpevnik_editor.chords import find_chord_spans
 from zpevnik_editor.gui.icons import IconManager
+from zpevnik_editor.gui.song_table import Columns, SongTable
+from zpevnik_editor.gui.tables import layout_table
 from zpevnik_editor.models import Database, Song, SongKey, normalize_groupname
-from zpevnik_editor.sorting import cycle_sort_state, czech_sort_key, sort_heading_text
 
-_SONG_COLUMNS: tuple[tuple[str, str, int, str], ...] = (
-    ("title", "Název", 230, tk.W),
-    ("author", "Autor", 150, tk.W),
-    ("source", "Zdroj", 110, tk.W),
-    ("id", "ID", 110, tk.W),
-    ("step", "Step", 45, tk.CENTER),
-    ("yt", "YT", 35, tk.CENTER),
+_SONG_COLUMNS: Columns = (
+    ("title", "Název", 190, tk.W),
+    ("author", "Autor", 130, tk.W),
+    ("source", "Zdroj", 90, tk.W),
+    ("id", "ID", 90, tk.W),
+    ("step", "Posun", 56, tk.CENTER),
+    ("yt", "YT", 40, tk.CENTER),
 )
-_SONG_COL_LABELS = {col: label for col, label, _, _ in _SONG_COLUMNS}
 
 
 class SongsTab(ttk.Frame):
@@ -31,6 +31,7 @@ class SongsTab(ttk.Frame):
         get_db: Callable[[], Database],
         on_modified: Callable[[str, Database], None],
         icons: IconManager | None = None,
+        on_draft: Callable[[], None] = lambda: None,
     ) -> None:
         super().__init__(parent, padding=6)
         self._get_db = get_db
@@ -39,13 +40,65 @@ class SongsTab(ttk.Frame):
         self._selected_key: SongKey | None = None
         self._row_keys: dict[str, SongKey] = {}
         self._suppress_select = False
-        self._sort_col: str | None = None
-        self._sort_desc = False
-        self._visible_cols: set[str] = {col for col, _, _, _ in _SONG_COLUMNS}
-        self._col_vars: dict[str, tk.BooleanVar] = {}
         self._highlight_after_id: str | None = None
 
+        self._on_draft = lambda: None
+        self._loading = True
         self._build_ui()
+        self._fields = (
+            self.var_title,
+            self.var_author,
+            self.var_groupname,
+            self.var_id,
+            self.var_author_id,
+            self.var_lang,
+            self.var_step,
+            self.var_youtube,
+        )
+        for field in self._fields:
+            field.trace_add("write", self._changed)
+        self.text_widget.bind("<<Modified>>", self._text_changed)
+        self._reload_selected()
+        self._on_draft = on_draft
+
+    def _values(self) -> tuple[str, ...]:
+        return (*(field.get() for field in self._fields), self.text_widget.get("1.0", "end-1c"))
+
+    @property
+    def pending(self) -> bool:
+        return not self._loading and self._values() != self._baseline
+
+    def _changed(self, *_args: object) -> None:
+        if not self._loading:
+            self._on_draft()
+
+    def _text_changed(self, _event: object) -> None:
+        if self.text_widget.edit_modified():
+            self.text_widget.edit_modified(False)
+            self._schedule_highlight()
+            self._changed()
+
+    def resolve(self) -> bool:
+        if not self.pending:
+            return True
+        choice = messagebox.askyesnocancel(
+            "Rozpracovaná píseň",
+            "Použít změny v písni?",
+            detail="Ano přenese úpravy do databáze. Ne je zahodí. Zrušit vás vrátí k úpravám.",
+            parent=self,
+        )
+        if choice is None:
+            return False
+        if choice:
+            return self.apply_changes()
+        self._reload_selected()
+        return True
+
+    def _revert(self) -> None:
+        if self.pending and messagebox.askyesno(
+            "Vrátit změny", "Zahodit rozpracované úpravy této písně?", parent=self
+        ):
+            self._reload_selected()
 
     def _build_ui(self) -> None:
         paned = ttk.Panedwindow(self, orient=tk.HORIZONTAL)
@@ -70,7 +123,7 @@ class SongsTab(ttk.Frame):
             filter_bar,
             textvariable=self.source_filter_var,
             state="readonly",
-            width=18,
+            width=12,
         )
         self.source_filter_combo.pack(side=tk.LEFT, padx=(4, 8))
         self.source_filter_combo.bind("<<ComboboxSelected>>", lambda *_: self.refresh_list())
@@ -88,21 +141,9 @@ class SongsTab(ttk.Frame):
 
         cols = tuple(col for col, _, _, _ in _SONG_COLUMNS)
         self.tree = ttk.Treeview(tree_frame, columns=cols, show="headings", selectmode="browse")
-        for col, label, width, anchor in _SONG_COLUMNS:
-            self.tree.heading(
-                col,
-                text=label,
-                command=lambda c=col: self._on_heading_click(c),
-            )
-            self.tree.column(col, width=width, anchor=anchor)
-            self._col_vars[col] = tk.BooleanVar(value=True)
-
-        vsb = ttk.Scrollbar(tree_frame, orient=tk.VERTICAL, command=self.tree.yview)
-        self.tree.configure(yscrollcommand=vsb.set)
-        self.tree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
-        vsb.pack(side=tk.RIGHT, fill=tk.Y)
+        self.table = SongTable(self.tree, _SONG_COLUMNS, self.refresh_list)
+        layout_table(self.tree)
         self.tree.bind("<<TreeviewSelect>>", self._on_tree_select)
-        self.tree.bind("<Button-3>", self._on_tree_right_click)
 
         btn_bar = ttk.Frame(left)
         btn_bar.pack(fill=tk.X, pady=(4, 0))
@@ -118,14 +159,14 @@ class SongsTab(ttk.Frame):
         ).pack(side=tk.LEFT)
         ttk.Button(
             btn_bar,
-            text=" Duplikovat jako [local]",
+            text=" Lokální kopie",
             image=copy_ico or "",
             compound=tk.LEFT,
             command=self._duplicate_local,
         ).pack(side=tk.LEFT, padx=4)
         ttk.Button(
             btn_bar,
-            text=" Smazat píseň",
+            text=" Smazat",
             image=del_ico or "",
             compound=tk.LEFT,
             command=self._delete_song,
@@ -138,6 +179,7 @@ class SongsTab(ttk.Frame):
         paned.add(right, weight=3)
 
         form = ttk.LabelFrame(right, text="Detail písně", padding=6)
+        self.form = form
         form.pack(fill=tk.X)
         form.columnconfigure(1, weight=1)
         form.columnconfigure(3, weight=1)
@@ -160,12 +202,12 @@ class SongsTab(ttk.Frame):
         ttk.Entry(form, textvariable=self.var_author).grid(
             row=1, column=1, sticky=tk.EW, padx=(4, 8), pady=2
         )
-        ttk.Label(form, text="authorId:").grid(row=1, column=2, sticky=tk.W, pady=2)
+        ttk.Label(form, text="ID autora").grid(row=1, column=2, sticky=tk.W, pady=2)
         ttk.Entry(form, textvariable=self.var_author_id).grid(
             row=1, column=3, sticky=tk.EW, padx=(4, 0), pady=2
         )
 
-        ttk.Label(form, text="Zdroj (group):").grid(row=2, column=0, sticky=tk.W, pady=2)
+        ttk.Label(form, text="Zdroj").grid(row=2, column=0, sticky=tk.W, pady=2)
         self.group_combo = ttk.Combobox(form, textvariable=self.var_groupname)
         self.group_combo.grid(row=2, column=1, sticky=tk.EW, padx=(4, 8), pady=2)
         ttk.Label(form, text="ID:").grid(row=2, column=2, sticky=tk.W, pady=2)
@@ -173,37 +215,40 @@ class SongsTab(ttk.Frame):
             row=2, column=3, sticky=tk.EW, padx=(4, 0), pady=2
         )
 
-        ttk.Label(form, text="Jazyk (lang):").grid(row=3, column=0, sticky=tk.W, pady=2)
+        ttk.Label(form, text="Jazyk").grid(row=3, column=0, sticky=tk.W, pady=2)
         ttk.Entry(form, textvariable=self.var_lang, width=10).grid(
             row=3, column=1, sticky=tk.W, padx=(4, 8), pady=2
         )
-        ttk.Label(form, text="Transpozice (step):").grid(row=3, column=2, sticky=tk.W, pady=2)
+        ttk.Label(form, text="Transpozice").grid(row=3, column=2, sticky=tk.W, pady=2)
         ttk.Entry(form, textvariable=self.var_step, width=10).grid(
             row=3, column=3, sticky=tk.W, padx=(4, 0), pady=2
         )
 
-        ttk.Label(form, text="YouTube URL:").grid(row=4, column=0, sticky=tk.W, pady=2)
+        ttk.Label(form, text="YouTube").grid(row=4, column=0, sticky=tk.W, pady=2)
         ttk.Entry(form, textvariable=self.var_youtube).grid(
             row=4, column=1, columnspan=3, sticky=tk.EW, padx=(4, 0), pady=2
         )
 
-        text_frame = ttk.LabelFrame(right, text="Text a akordy (monospace)", padding=4)
+        text_frame = ttk.LabelFrame(right, text="Text a akordy", padding=4)
         text_frame.pack(fill=tk.BOTH, expand=True, pady=(6, 0))
 
         self.text_widget = tk.Text(
             text_frame,
             wrap=tk.NONE,
-            font=("Consolas", 10),
+            font="TkFixedFont",
+            width=36,
+            height=6,
+            padx=12,
+            pady=10,
+            spacing3=2,
             undo=True,
         )
         self.text_widget.tag_configure(
             "chord",
-            foreground="#0d47a1",
-            font=("Consolas", 10, "bold"),
+            foreground="#006a65",
+            background="#def4ef",
+            font="TkFixedFont",
         )
-        self.text_widget.bind("<KeyRelease>", self._schedule_highlight)
-        self.text_widget.bind("<<Paste>>", self._schedule_highlight)
-        self.text_widget.bind("<<Cut>>", self._schedule_highlight)
         t_vsb = ttk.Scrollbar(text_frame, orient=tk.VERTICAL, command=self.text_widget.yview)
         t_hsb = ttk.Scrollbar(text_frame, orient=tk.HORIZONTAL, command=self.text_widget.xview)
         self.text_widget.configure(yscrollcommand=t_vsb.set, xscrollcommand=t_hsb.set)
@@ -216,11 +261,14 @@ class SongsTab(ttk.Frame):
         actions = ttk.Frame(right)
         actions.pack(fill=tk.X, pady=(6, 0))
         self.playlist_info_label = ttk.Label(actions, text="")
-        self.playlist_info_label.pack(side=tk.LEFT)
-        ttk.Button(actions, text="Vrátit změny", command=self._reload_selected).pack(
+        self.playlist_info_label.pack(side=tk.LEFT, fill=tk.X, expand=True)
+        self.playlist_info_label.configure(width=1)
+        ttk.Button(actions, text="Vrátit změny", command=self._revert).pack(
             side=tk.RIGHT, padx=(4, 0)
         )
-        ttk.Button(actions, text="Použít změny", command=self._apply_changes).pack(side=tk.RIGHT)
+        ttk.Button(
+            actions, text="Použít změny", command=self.apply_changes, style="Accent.TButton"
+        ).pack(side=tk.RIGHT)
 
     def refresh_all(self) -> None:
         db = self._get_db()
@@ -231,72 +279,6 @@ class SongsTab(ttk.Frame):
         self.group_combo["values"] = sources
         self.refresh_list()
         self._reload_selected()
-
-    def _song_sort_key(self, song: Song, col: str) -> object:
-        if col == "title":
-            return czech_sort_key(song.title)
-        if col == "author":
-            return czech_sort_key(song.author)
-        if col == "source":
-            return czech_sort_key(song.source_type)
-        if col == "id":
-            return czech_sort_key(song.song_id)
-        if col == "step":
-            raw = (song.step or "").strip()
-            if raw and raw.lstrip("-").isdigit():
-                return (0, int(raw))
-            return (1, czech_sort_key(raw))
-        if col == "yt":
-            return 0 if song.youtube else 1
-        return czech_sort_key(song.title)
-
-    def _update_headings(self) -> None:
-        for col, label, _, _ in _SONG_COLUMNS:
-            self.tree.heading(
-                col,
-                text=sort_heading_text(label, col, self._sort_col, self._sort_desc),
-            )
-
-    def _on_heading_click(self, col: str) -> None:
-        self._sort_col, self._sort_desc = cycle_sort_state(self._sort_col, self._sort_desc, col)
-        self._update_headings()
-        self.refresh_list()
-
-    def _clear_sort(self) -> None:
-        self._sort_col = None
-        self._sort_desc = False
-        self._update_headings()
-        self.refresh_list()
-
-    def _toggle_column(self, col: str) -> None:
-        if self._col_vars[col].get():
-            self._visible_cols.add(col)
-        else:
-            if len(self._visible_cols) <= 1:
-                self._col_vars[col].set(True)
-                return
-            self._visible_cols.discard(col)
-        display = [c for c, _, _, _ in _SONG_COLUMNS if c in self._visible_cols]
-        self.tree.configure(displaycolumns=display)
-
-    def _on_tree_right_click(self, event: tk.Event[tk.Misc]) -> None:
-        region = self.tree.identify_region(event.x, event.y)
-        if region != "heading":
-            return
-        menu = tk.Menu(self, tearoff=False)
-        menu.add_command(
-            label="Zrušit řazení (původní pořadí)",
-            command=self._clear_sort,
-            state=tk.NORMAL if self._sort_col is not None else tk.DISABLED,
-        )
-        menu.add_separator()
-        for col, label, _, _ in _SONG_COLUMNS:
-            menu.add_checkbutton(
-                label=f"Zobrazit sloupec: {label}",
-                variable=self._col_vars[col],
-                command=lambda c=col: self._toggle_column(c),
-            )
-        menu.tk_popup(event.x_root, event.y_root)
 
     def _schedule_highlight(self, _event: object = None) -> None:
         if self._highlight_after_id is not None:
@@ -334,13 +316,7 @@ class SongsTab(ttk.Frame):
                     continue
             filtered.append((idx, song))
 
-        if self._sort_col is not None:
-            col = self._sort_col
-            filtered.sort(
-                key=lambda pair: self._song_sort_key(pair[1], col),
-                reverse=self._sort_desc,
-            )
-
+        self.table.sort(filtered)
         shown = 0
         selected_iid: str | None = None
         for idx, song in filtered:
@@ -363,13 +339,15 @@ class SongsTab(ttk.Frame):
                 selected_iid = iid
             shown += 1
 
-        self.count_label.configure(text=f"Zobrazeno {shown} / {len(db.songs)} písní")
+        self.count_label.configure(text=f"{shown} z {len(db.songs)}")
         if selected_iid is not None:
             self.tree.selection_set(selected_iid)
             self.tree.see(selected_iid)
         self._suppress_select = False
 
     def select_song(self, key: SongKey) -> None:
+        if not self.resolve():
+            return
         self._selected_key = key
         if self.search_var.get() or self.source_filter_var.get() != "(vše)":
             self.search_var.set("")
@@ -384,31 +362,43 @@ class SongsTab(ttk.Frame):
         if not sel:
             return
         key = self._row_keys.get(sel[0])
-        if key is None:
+        if key is None or key == self._selected_key:
+            return
+        if not self.resolve():
+            self.refresh_list()
             return
         self._selected_key = key
         self._reload_selected()
+        # Použití změn mohlo přestavět tabulku.
+        if self.tree.selection() != sel:
+            self.refresh_list()
 
     def _reload_selected(self) -> None:
+        self._loading = True
         db = self._get_db()
         song = db.find_song(self._selected_key) if self._selected_key else None
+        self.text_widget.configure(state=tk.NORMAL)
+        self.text_widget.delete("1.0", tk.END)
+        for widget in self.form.winfo_children():
+            if isinstance(widget, (ttk.Entry, ttk.Combobox)):
+                widget.state(["!disabled" if song else "disabled"])
         if song is None:
             self._selected_key = None
-            for var in (
-                self.var_title,
-                self.var_author,
-                self.var_groupname,
-                self.var_id,
-                self.var_author_id,
-                self.var_lang,
-                self.var_step,
-                self.var_youtube,
-            ):
-                var.set("")
-            self.text_widget.delete("1.0", tk.END)
-            self.playlist_info_label.configure(text="")
-            return
+            for field in self._fields:
+                field.set("")
+            self.text_widget.configure(state=tk.DISABLED)
+            self.playlist_info_label.configure(text="Vyberte nebo vytvořte píseň")
+        else:
+            self._fill(song, db)
+        self.text_widget.yview_moveto(0)
+        self.text_widget.xview_moveto(0)
+        self.text_widget.edit_reset()
+        self.text_widget.edit_modified(False)
+        self._baseline = self._values()
+        self._loading = False
+        self._changed()
 
+    def _fill(self, song: Song, db: Database) -> None:
         self.var_title.set(song.title)
         self.var_author.set(song.author)
         self.var_groupname.set(song.groupname)
@@ -418,7 +408,6 @@ class SongsTab(ttk.Frame):
         self.var_step.set(song.step or "")
         self.var_youtube.set(song.youtube or "")
 
-        self.text_widget.delete("1.0", tk.END)
         self.text_widget.insert("1.0", song.songtext)
         self._highlight_chords()
 
@@ -430,13 +419,15 @@ class SongsTab(ttk.Frame):
         else:
             self.playlist_info_label.configure(text="Není v žádném playlistu")
 
-    def _apply_changes(self) -> None:
+    def apply_changes(self) -> bool:
+        if not self.pending:
+            return True
         if self._selected_key is None:
-            return
+            return False
         db = self._get_db()
         song = db.find_song(self._selected_key)
         if song is None:
-            return
+            return False
 
         new_id = self.var_id.get().strip()
         new_group = normalize_groupname(self.var_groupname.get())
@@ -445,12 +436,12 @@ class SongsTab(ttk.Frame):
             messagebox.showerror(
                 "Neplatná data", "Název, ID a zdroj (groupname) musí být vyplněny."
             )
-            return
+            return False
 
         new_step = self.var_step.get().strip()
-        if new_step and not new_step.lstrip("-").isdigit():
+        if new_step and not new_step.removeprefix("-").isdecimal():
             messagebox.showerror("Neplatná transpozice", "Hodnota 'step' musí být celé číslo.")
-            return
+            return False
 
         old_key = song.key
         new_key = SongKey(source_type=new_group.strip("[]"), song_id=new_id)
@@ -459,7 +450,7 @@ class SongsTab(ttk.Frame):
                 "Kolize klíče",
                 f"Píseň s klíčem {new_key.format_label()} už v databázi existuje.",
             )
-            return
+            return False
 
         before = db.copy()
         # Text widget vždy přidává koncový '\n' – odstraníme přesně tento jeden znak.
@@ -487,8 +478,11 @@ class SongsTab(ttk.Frame):
         self.refresh_all()
         extra = f" (přemapováno {remapped} referencí)" if remapped else ""
         self._on_modified(f"Upravena píseň '{song.title}'{extra}", before)
+        return True
 
     def _new_song(self) -> None:
+        if not self.resolve():
+            return
         db = self._get_db()
         before = db.copy()
         counter = 1
@@ -509,6 +503,8 @@ class SongsTab(ttk.Frame):
         self._on_modified(f"Přidána píseň '{song.title}'", before)
 
     def _duplicate_local(self) -> None:
+        if not self.resolve():
+            return
         if self._selected_key is None:
             return
         db = self._get_db()
@@ -533,6 +529,8 @@ class SongsTab(ttk.Frame):
         self._on_modified(f"Vytvořena lokální kopie '{dup.title}'", before)
 
     def _delete_song(self) -> None:
+        if not self.resolve():
+            return
         if self._selected_key is None:
             return
         db = self._get_db()

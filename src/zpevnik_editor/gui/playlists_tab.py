@@ -7,10 +7,12 @@ from collections.abc import Callable
 from tkinter import messagebox, simpledialog, ttk
 
 from zpevnik_editor.gui.icons import IconManager
+from zpevnik_editor.gui.song_table import Columns, SongTable
+from zpevnik_editor.gui.tables import layout_table
 from zpevnik_editor.models import Database, Playlist, PlaylistEntry, Song, SongKey
-from zpevnik_editor.sorting import cycle_sort_state, czech_sort_key, sort_heading_text
+from zpevnik_editor.sorting import czech_sort_key
 
-_ADD_SONG_COLUMNS: tuple[tuple[str, str, int, str], ...] = (
+_ADD_SONG_COLUMNS: Columns = (
     ("title", "Název", 270, tk.W),
     ("author", "Autor", 180, tk.W),
     ("source", "Zdroj", 120, tk.W),
@@ -37,11 +39,6 @@ class _AddSongDialog(tk.Toplevel):
         self._db = db
         self.result: list[SongKey] = []
         self._row_keys: dict[str, SongKey] = {}
-        self._sort_col: str | None = None
-        self._sort_desc = False
-        self._visible_cols: set[str] = {col for col, _, _, _ in _ADD_SONG_COLUMNS}
-        self._col_vars: dict[str, tk.BooleanVar] = {}
-
         top = ttk.Frame(self, padding=6)
         top.pack(fill=tk.X)
         ttk.Label(top, text="Hledat:").pack(side=tk.LEFT)
@@ -60,20 +57,9 @@ class _AddSongDialog(tk.Toplevel):
             show="headings",
             selectmode="extended",
         )
-        for col, label, width, anchor in _ADD_SONG_COLUMNS:
-            self.tree.heading(
-                col,
-                text=label,
-                command=lambda c=col: self._on_heading_click(c),
-            )
-            self.tree.column(col, width=width, anchor=anchor)
-            self._col_vars[col] = tk.BooleanVar(value=True)
-        vsb = ttk.Scrollbar(body, orient=tk.VERTICAL, command=self.tree.yview)
-        self.tree.configure(yscrollcommand=vsb.set)
-        self.tree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
-        vsb.pack(side=tk.RIGHT, fill=tk.Y)
+        self.table = SongTable(self.tree, _ADD_SONG_COLUMNS, self._refresh)
+        layout_table(self.tree)
         self.tree.bind("<Double-1>", lambda *_: self._confirm())
-        self.tree.bind("<Button-3>", self._on_right_click)
 
         btns = ttk.Frame(self, padding=6)
         btns.pack(fill=tk.X)
@@ -81,62 +67,6 @@ class _AddSongDialog(tk.Toplevel):
         ttk.Button(btns, text="Přidat vybrané", command=self._confirm).pack(side=tk.RIGHT)
 
         self._refresh()
-
-    def _sort_key(self, song: Song, col: str) -> object:
-        if col == "title":
-            return czech_sort_key(song.title)
-        if col == "author":
-            return czech_sort_key(song.author)
-        if col == "source":
-            return czech_sort_key(song.source_type)
-        return czech_sort_key(song.title)
-
-    def _update_headings(self) -> None:
-        for col, label, _, _ in _ADD_SONG_COLUMNS:
-            self.tree.heading(
-                col,
-                text=sort_heading_text(label, col, self._sort_col, self._sort_desc),
-            )
-
-    def _on_heading_click(self, col: str) -> None:
-        self._sort_col, self._sort_desc = cycle_sort_state(self._sort_col, self._sort_desc, col)
-        self._update_headings()
-        self._refresh()
-
-    def _clear_sort(self) -> None:
-        self._sort_col = None
-        self._sort_desc = False
-        self._update_headings()
-        self._refresh()
-
-    def _toggle_column(self, col: str) -> None:
-        if self._col_vars[col].get():
-            self._visible_cols.add(col)
-        else:
-            if len(self._visible_cols) <= 1:
-                self._col_vars[col].set(True)
-                return
-            self._visible_cols.discard(col)
-        display = [c for c, _, _, _ in _ADD_SONG_COLUMNS if c in self._visible_cols]
-        self.tree.configure(displaycolumns=display)
-
-    def _on_right_click(self, event: tk.Event[tk.Misc]) -> None:
-        if self.tree.identify_region(event.x, event.y) != "heading":
-            return
-        menu = tk.Menu(self, tearoff=False)
-        menu.add_command(
-            label="Zrušit řazení (původní pořadí)",
-            command=self._clear_sort,
-            state=tk.NORMAL if self._sort_col is not None else tk.DISABLED,
-        )
-        menu.add_separator()
-        for col, label, _, _ in _ADD_SONG_COLUMNS:
-            menu.add_checkbutton(
-                label=f"Zobrazit sloupec: {label}",
-                variable=self._col_vars[col],
-                command=lambda c=col: self._toggle_column(c),
-            )
-        menu.tk_popup(event.x_root, event.y_root)
 
     def _refresh(self) -> None:
         query = self.search_var.get().strip().lower()
@@ -147,9 +77,7 @@ class _AddSongDialog(tk.Toplevel):
             if query and query not in f"{song.title} {song.author} {song.song_id}".lower():
                 continue
             filtered.append((idx, song))
-        if self._sort_col is not None:
-            col = self._sort_col
-            filtered.sort(key=lambda pair: self._sort_key(pair[1], col), reverse=self._sort_desc)
+        self.table.sort(filtered)
         for idx, song in filtered:
             iid = f"r{idx}"
             self._row_keys[iid] = song.key
@@ -209,10 +137,7 @@ class PlaylistsTab(ttk.Frame):
         self.pl_tree.column("title", width=180)
         self.pl_tree.column("count", width=55, anchor=tk.CENTER)
         self.pl_tree.column("id", width=130)
-        vsb_pl = ttk.Scrollbar(lf_pl, orient=tk.VERTICAL, command=self.pl_tree.yview)
-        self.pl_tree.configure(yscrollcommand=vsb_pl.set)
-        self.pl_tree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
-        vsb_pl.pack(side=tk.RIGHT, fill=tk.Y)
+        layout_table(self.pl_tree)
         self.pl_tree.bind("<<TreeviewSelect>>", self._on_pl_select)
 
         pl_btns = ttk.Frame(left)
@@ -265,10 +190,7 @@ class PlaylistsTab(ttk.Frame):
         self.entries_tree.column("id", width=120)
         self.entries_tree.tag_configure("missing", foreground="#b00020")
 
-        vsb_e = ttk.Scrollbar(lf_entries, orient=tk.VERTICAL, command=self.entries_tree.yview)
-        self.entries_tree.configure(yscrollcommand=vsb_e.set)
-        self.entries_tree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
-        vsb_e.pack(side=tk.RIGHT, fill=tk.Y)
+        layout_table(self.entries_tree)
         self.entries_tree.bind("<Double-1>", self._open_selected_song)
         self.entries_tree.bind("<ButtonPress-1>", self._on_entry_drag_start)
         self.entries_tree.bind("<B1-Motion>", self._on_entry_drag_motion)
@@ -591,7 +513,7 @@ class PlaylistsTab(ttk.Frame):
 
         index = self._get_db().song_index()
 
-        def entry_key(entry: PlaylistEntry) -> object:
+        def entry_key(entry: PlaylistEntry) -> tuple:
             song = index.get(entry.key)
             if col == "source":
                 return (0, czech_sort_key(entry.source_type))

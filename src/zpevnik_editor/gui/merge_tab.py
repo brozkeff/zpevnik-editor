@@ -10,6 +10,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 from zpevnik_editor.backups import BackupManager
+from zpevnik_editor.gui.tables import layout_table
 from zpevnik_editor.merge import (
     ConflictResolution,
     DuplicateResolution,
@@ -53,6 +54,8 @@ class MergeTab(ttk.Frame):
 
         self.path_a_var = tk.StringVar()
         self.path_b_var = tk.StringVar()
+        for path in (self.path_a_var, self.path_b_var):
+            path.trace_add("write", self._invalidate_plan)
 
         ttk.Label(picker, text="Export A (zařízení 1):").grid(row=0, column=0, sticky=tk.W, pady=2)
         self.combo_a = ttk.Combobox(picker, textvariable=self.path_a_var)
@@ -127,10 +130,7 @@ class MergeTab(ttk.Frame):
         self.conflicts_tree.column("title", width=260)
         self.conflicts_tree.column("fields", width=180)
         self.conflicts_tree.column("resolution", width=140)
-        vsb = ttk.Scrollbar(top, orient=tk.VERTICAL, command=self.conflicts_tree.yview)
-        self.conflicts_tree.configure(yscrollcommand=vsb.set)
-        self.conflicts_tree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
-        vsb.pack(side=tk.RIGHT, fill=tk.Y)
+        layout_table(self.conflicts_tree)
         self.conflicts_tree.bind("<<TreeviewSelect>>", self._show_conflict_diff)
 
         btns = ttk.Frame(tab)
@@ -161,9 +161,9 @@ class MergeTab(ttk.Frame):
             command=lambda: self._set_all_conflicts(ConflictResolution.KEEP_B),
         ).pack(side=tk.RIGHT)
 
-        diff_frame = ttk.LabelFrame(paned, text="Diff (A vs. B)", padding=4)
+        diff_frame = ttk.LabelFrame(paned, text="Rozdíly mezi A a B", padding=4)
         paned.add(diff_frame, weight=2)
-        self.diff_text = tk.Text(diff_frame, wrap=tk.NONE, font=("Consolas", 9), state=tk.DISABLED)
+        self.diff_text = tk.Text(diff_frame, wrap=tk.NONE, font="TkFixedFont", state=tk.DISABLED)
         d_vsb = ttk.Scrollbar(diff_frame, orient=tk.VERTICAL, command=self.diff_text.yview)
         d_hsb = ttk.Scrollbar(diff_frame, orient=tk.HORIZONTAL, command=self.diff_text.xview)
         self.diff_text.configure(yscrollcommand=d_vsb.set, xscrollcommand=d_hsb.set)
@@ -180,8 +180,10 @@ class MergeTab(ttk.Frame):
         tab = ttk.Frame(self.nb, padding=4)
         self.nb.add(tab, text="Kandidáti duplicit (0)")
 
+        body = ttk.Frame(tab)
+        body.pack(fill=tk.BOTH, expand=True)
         self.dup_tree = ttk.Treeview(
-            tab,
+            body,
             columns=("score", "reason", "song_a", "song_b", "resolution"),
             show="headings",
             selectmode="browse",
@@ -196,9 +198,7 @@ class MergeTab(ttk.Frame):
         self.dup_tree.column("song_a", width=270)
         self.dup_tree.column("song_b", width=270)
         self.dup_tree.column("resolution", width=130)
-        vsb = ttk.Scrollbar(tab, orient=tk.VERTICAL, command=self.dup_tree.yview)
-        self.dup_tree.configure(yscrollcommand=vsb.set)
-        self.dup_tree.pack(fill=tk.BOTH, expand=True)
+        layout_table(self.dup_tree)
 
         btns = ttk.Frame(tab)
         btns.pack(fill=tk.X, pady=(4, 0))
@@ -222,8 +222,10 @@ class MergeTab(ttk.Frame):
         tab = ttk.Frame(self.nb, padding=4)
         self.nb.add(tab, text="Jen v A / Jen v B (0)")
 
+        body = ttk.Frame(tab)
+        body.pack(fill=tk.BOTH, expand=True)
         self.unique_tree = ttk.Treeview(
-            tab,
+            body,
             columns=("origin", "include", "title", "author", "key"),
             show="headings",
             selectmode="browse",
@@ -238,7 +240,7 @@ class MergeTab(ttk.Frame):
         self.unique_tree.column("title", width=280)
         self.unique_tree.column("author", width=180)
         self.unique_tree.column("key", width=240)
-        self.unique_tree.pack(fill=tk.BOTH, expand=True)
+        layout_table(self.unique_tree)
         self.unique_tree.bind("<Double-1>", lambda *_: self._toggle_unique_include())
 
         ttk.Button(tab, text="Přepnout zahrnutí vybrané", command=self._toggle_unique_include).pack(
@@ -249,8 +251,10 @@ class MergeTab(ttk.Frame):
         tab = ttk.Frame(self.nb, padding=4)
         self.nb.add(tab, text="Playlisty (0)")
 
+        body = ttk.Frame(tab)
+        body.pack(fill=tk.BOTH, expand=True)
         self.pl_tree = ttk.Treeview(
-            tab,
+            body,
             columns=("id", "title", "status", "counts", "mode", "include"),
             show="headings",
             selectmode="browse",
@@ -267,7 +271,7 @@ class MergeTab(ttk.Frame):
         self.pl_tree.column("counts", width=100, anchor=tk.CENTER)
         self.pl_tree.column("mode", width=140, anchor=tk.CENTER)
         self.pl_tree.column("include", width=80, anchor=tk.CENTER)
-        self.pl_tree.pack(fill=tk.BOTH, expand=True)
+        layout_table(self.pl_tree)
 
         btns = ttk.Frame(tab)
         btns.pack(fill=tk.X, pady=(4, 0))
@@ -306,6 +310,21 @@ class MergeTab(ttk.Frame):
         if path:
             target_var.set(path)
 
+    def _invalidate_plan(self, *_args: str) -> None:
+        if self._plan is None:
+            return
+        self._plan = None
+        for index, tree in enumerate(
+            (self.conflicts_tree, self.dup_tree, self.unique_tree, self.pl_tree)
+        ):
+            tree.delete(*tree.get_children())
+            title = self.nb.tab(index, "text").rsplit(" (", 1)[0]
+            self.nb.tab(index, text=f"{title} (0)")
+        self.diff_text.configure(state=tk.NORMAL)
+        self.diff_text.delete("1.0", tk.END)
+        self.diff_text.configure(state=tk.DISABLED)
+        self.summary_label.configure(text="Vstupy se změnily. Spusťte analýzu znovu.")
+
     def _analyze(self) -> None:
         path_a = Path(self.path_a_var.get().strip())
         path_b = Path(self.path_b_var.get().strip())
@@ -315,7 +334,7 @@ class MergeTab(ttk.Frame):
         try:
             db_a = load_database(path_a)
             db_b = load_database(path_b)
-        except XmlFormatError as exc:
+        except (OSError, XmlFormatError) as exc:
             messagebox.showerror("Chyba XML", str(exc))
             return
 
@@ -416,7 +435,8 @@ class MergeTab(ttk.Frame):
         for idx, item in enumerate(p.playlists):
             ca = len(item.playlist_a.entries) if item.playlist_a else 0
             cb = len(item.playlist_b.entries) if item.playlist_b else 0
-            title = (item.playlist_b or item.playlist_a).title  # type: ignore[union-attr]
+            playlist = item.playlist_b or item.playlist_a
+            title = playlist.title if playlist else ""
             self.pl_tree.insert(
                 "",
                 tk.END,

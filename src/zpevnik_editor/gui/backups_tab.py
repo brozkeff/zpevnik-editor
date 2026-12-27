@@ -11,6 +11,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
 from zpevnik_editor.backups import BackupEntry, BackupManager, compare_databases
+from zpevnik_editor.gui.tables import layout_table
 from zpevnik_editor.models import Database
 from zpevnik_editor.xml_io import load_database
 
@@ -37,20 +38,14 @@ class BackupsTab(ttk.Frame):
         top = ttk.Frame(self)
         top.pack(fill=tk.X, pady=(0, 6))
 
-        ttk.Button(top, text="Vytvořit zálohu aktuální DB", command=self._snapshot_now).pack(
-            side=tk.LEFT
-        )
+        ttk.Button(top, text="Nová záloha", command=self._snapshot_now).pack(side=tk.LEFT)
         ttk.Button(top, text="Obnovit seznam", command=self.refresh).pack(side=tk.LEFT, padx=4)
-        ttk.Button(top, text="Porovnat s aktuální DB", command=self._compare_selected).pack(
-            side=tk.LEFT, padx=4
-        )
+        ttk.Button(top, text="Porovnat", command=self._compare_selected).pack(side=tk.LEFT, padx=4)
         ttk.Button(top, text="Otevřít v editoru", command=self._open_selected).pack(side=tk.LEFT)
         ttk.Button(top, text="Obnovit do souboru...", command=self._restore_selected).pack(
             side=tk.LEFT, padx=4
         )
-        ttk.Button(top, text="Otevřít složku exporty", command=self._open_folder).pack(
-            side=tk.RIGHT
-        )
+        ttk.Button(top, text="Složka exporty", command=self._open_folder).pack(side=tk.RIGHT)
 
         body = ttk.Frame(self)
         body.pack(fill=tk.BOTH, expand=True)
@@ -74,10 +69,7 @@ class BackupsTab(ttk.Frame):
         self.tree.column("reason", width=110)
         self.tree.column("note", width=220)
 
-        vsb = ttk.Scrollbar(body, orient=tk.VERTICAL, command=self.tree.yview)
-        self.tree.configure(yscrollcommand=vsb.set)
-        self.tree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
-        vsb.pack(side=tk.RIGHT, fill=tk.Y)
+        layout_table(self.tree)
 
         self.info_label = ttk.Label(self, text="Zálohy se ukládají do exporty/YYYY-MM-DD/.")
         self.info_label.pack(anchor=tk.W, pady=(4, 0))
@@ -189,6 +181,7 @@ class BackupsTab(ttk.Frame):
             if sys.platform == "win32":
                 os.startfile(str(root))
             else:
-                subprocess.Popen(["xdg-open", str(root)])
+                opener = "open" if sys.platform == "darwin" else "xdg-open"
+                subprocess.Popen([opener, str(root)])
         except OSError as exc:
             messagebox.showerror("Chyba", f"Složku se nepodařilo otevřít:\n{exc}")

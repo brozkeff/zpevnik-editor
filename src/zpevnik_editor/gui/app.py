@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 import tkinter as tk
+import webbrowser
+from collections.abc import Callable
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 from zpevnik_editor import __version__
 from zpevnik_editor.backups import BackupManager
+from zpevnik_editor.document import Document
+from zpevnik_editor.gui import theme
 from zpevnik_editor.gui.adb_tab import AdbTab
 from zpevnik_editor.gui.backups_tab import BackupsTab
 from zpevnik_editor.gui.icons import IconManager
@@ -16,16 +20,17 @@ from zpevnik_editor.gui.playlists_tab import PlaylistsTab
 from zpevnik_editor.gui.songs_tab import SongsTab
 from zpevnik_editor.gui.tooltip import Tooltip
 from zpevnik_editor.gui.validation_tab import ValidationTab
+from zpevnik_editor.guide import guide_path
 from zpevnik_editor.history import HistoryStack
 from zpevnik_editor.models import Database, SongKey
 from zpevnik_editor.paths import default_exports_dir
-from zpevnik_editor.xml_io import XmlFormatError, load_database, save_database
+from zpevnik_editor.xml_io import XmlFormatError
 
 
 class _UnsavedChangesDialog(tk.Toplevel):
     """Přehledný seznam neuložených změn od posledního uložení."""
 
-    def __init__(self, parent: tk.Widget, history: HistoryStack) -> None:
+    def __init__(self, parent: tk.Misc, history: HistoryStack) -> None:
         super().__init__(parent)
         self.title("Neuložené změny")
         self.geometry("620x360")
@@ -40,7 +45,7 @@ class _UnsavedChangesDialog(tk.Toplevel):
                 if entries
                 else "Aktuálně nejsou žádné neuložené změny."
             ),
-            font=("Segoe UI", 10, "bold"),
+            font="TkHeadingFont",
             padding=(8, 8, 8, 4),
         )
         header.pack(anchor=tk.W)
@@ -83,48 +88,42 @@ class EditorApp(tk.Tk):
     def __init__(self, exports_root: Path | str | None = None) -> None:
         super().__init__()
         self.title(f"Editor Zpěvník / Zpěvník+ v{__version__}")
-        self.geometry("1260x800")
+        width = min(1360, self.winfo_screenwidth() - 32)
+        height = min(850, self.winfo_screenheight() - 88)
+        self.geometry(f"{width}x{height}")
         self.minsize(980, 640)
 
         self._icons = IconManager(self)
         self._icons.apply_window_icon(self)
-        self._configure_styles()
+        theme.configure(self)
 
         resolved_exports = default_exports_dir() if exports_root is None else Path(exports_root)
         self._backup_manager = BackupManager(exports_root=resolved_exports)
-        self._db = Database()
-        self._history = HistoryStack()
+        self.document = Document(self._backup_manager)
 
         self._build_menu()
         self._build_toolbar()
-        self._build_tabs()
         self._build_statusbar()
+        self._build_tabs()
 
         self.protocol("WM_DELETE_WINDOW", self._on_close)
+        if self.tk.call("tk", "windowingsystem") == "aqua":
+            self.tk.createcommand("tk::mac::Quit", self._on_close)
         self.backups_tab.refresh()
         self.merge_tab.refresh_export_choices()
         self._update_header()
         self.after(0, self._prompt_open_on_startup)
 
-    def _configure_styles(self) -> None:
-        style = ttk.Style(self)
-        style.configure(
-            "TNotebook.Tab",
-            font=("Segoe UI", 10, "bold"),
-            padding=(16, 7),
-        )
-        style.map(
-            "TNotebook.Tab",
-            padding=[("selected", (18, 9))],
-        )
-
     def _build_menu(self) -> None:
+        aqua = self.tk.call("tk", "windowingsystem") == "aqua"
+        shortcut = "Command" if aqua else "Control"
+        label = "Cmd" if aqua else "Ctrl"
         menubar = tk.Menu(self)
         file_menu = tk.Menu(menubar, tearoff=False)
         file_menu.add_command(
-            label="Otevřít XML...", command=self._open_dialog, accelerator="Ctrl+O"
+            label="Otevřít XML...", command=self._open_dialog, accelerator=f"{label}+O"
         )
-        file_menu.add_command(label="Uložit", command=self._save_current, accelerator="Ctrl+S")
+        file_menu.add_command(label="Uložit", command=self._save_current, accelerator=f"{label}+S")
         file_menu.add_command(label="Uložit jako...", command=self._save_as_dialog)
         file_menu.add_separator()
         file_menu.add_command(label="Vytvořit zálohu nyní", command=self._create_backup_now)
@@ -148,20 +147,22 @@ class EditorApp(tk.Tk):
         menubar.add_cascade(label="Nástroje", menu=tools_menu)
 
         help_menu = tk.Menu(menubar, tearoff=False)
+        help_menu.add_command(label="Uživatelská příručka", accelerator="F1", command=self._help)
+        self.bind("<F1>", lambda _: self._help())
         help_menu.add_command(label="O aplikaci", command=self._show_about)
         menubar.add_cascade(label="Nápověda", menu=help_menu)
 
         self.config(menu=menubar)
-        self.bind_all("<Control-o>", lambda *_: self._open_dialog())
-        self.bind_all("<Control-s>", lambda *_: self._save_current())
+        self.bind(f"<{shortcut}-o>", lambda *_: self._open_dialog())
+        self.bind(f"<{shortcut}-s>", lambda *_: self._save_current())
 
     def _toolbar_btn(
         self,
         parent: ttk.Frame,
         text: str,
         icon_name: str,
-        command: object,
-        **pack_opts: object,
+        command: Callable[[], object],
+        padx: tuple[int, int] = (0, 0),
     ) -> ttk.Button:
         icon = self._icons.get(icon_name)
         btn = ttk.Button(
@@ -169,13 +170,14 @@ class EditorApp(tk.Tk):
             text=text,
             image=icon if icon is not None else "",
             compound=tk.LEFT,
-            command=command,  # type: ignore[arg-type]
+            style="Accent.TButton" if icon_name == "save" else "TButton",
+            command=command,
         )
-        btn.pack(side=tk.LEFT, **pack_opts)  # type: ignore[arg-type]
+        btn.pack(side=tk.LEFT, padx=padx)
         return btn
 
     def _build_toolbar(self) -> None:
-        bar = ttk.Frame(self, padding=(6, 5))
+        bar = ttk.Frame(self, padding=(12, 10))
         bar.pack(fill=tk.X)
 
         self._toolbar_btn(bar, " Otevřít XML...", "open", self._open_dialog)
@@ -192,45 +194,44 @@ class EditorApp(tk.Tk):
         ttk.Separator(bar, orient=tk.VERTICAL).pack(side=tk.LEFT, fill=tk.Y, padx=10, pady=2)
 
         self._toolbar_btn(bar, " Validovat", "validate", self._run_validation_and_show)
-        self._toolbar_btn(
-            bar, " Zálohovat nyní", "backup", self._create_backup_now, padx=(4, 0)
-        )
+        self._toolbar_btn(bar, " Zálohovat nyní", "backup", self._create_backup_now, padx=(4, 0))
 
         self.file_label = ttk.Label(bar, text="Žádný soubor neotevřen")
         self.file_label.pack(side=tk.RIGHT)
 
     def _undo_tooltip_text(self) -> str:
-        desc = self._history.undo_description
+        desc = self.document.history.undo_description
         if desc is None:
             return "Zpět (Undo): žádné změny k vrácení"
         return f"Zpět (Undo): {desc}"
 
     def _redo_tooltip_text(self) -> str:
-        desc = self._history.redo_description
+        desc = self.document.history.redo_description
         if desc is None:
             return "Vpřed (Redo): žádné změny k obnovení"
         return f"Vpřed (Redo): {desc}"
 
     def _build_tabs(self) -> None:
         self.notebook = ttk.Notebook(self)
-        self.notebook.pack(fill=tk.BOTH, expand=True, padx=4, pady=(0, 2))
+        self.notebook.pack(fill=tk.BOTH, expand=True, padx=10, pady=(0, 2))
 
         self.songs_tab = SongsTab(
             self.notebook,
-            get_db=lambda: self._db,
+            get_db=lambda: self.document.db,
             on_modified=self._mark_dirty,
+            on_draft=self._update_header,
             icons=self._icons,
         )
         self.playlists_tab = PlaylistsTab(
             self.notebook,
-            get_db=lambda: self._db,
+            get_db=lambda: self.document.db,
             on_modified=self._mark_dirty,
             on_open_song=self._jump_to_song,
             icons=self._icons,
         )
         self.validation_tab = ValidationTab(
             self.notebook,
-            get_db=lambda: self._db,
+            get_db=lambda: self.document.db,
             on_open_song=self._jump_to_song,
             on_open_playlist=self._jump_to_playlist,
         )
@@ -242,13 +243,13 @@ class EditorApp(tk.Tk):
         self.backups_tab = BackupsTab(
             self.notebook,
             backup_manager=self._backup_manager,
-            get_db=lambda: self._db,
+            get_db=lambda: self.document.db,
             on_open_file=self.open_file,
         )
         self.adb_tab = AdbTab(
             self.notebook,
             backup_manager=self._backup_manager,
-            get_db=lambda: self._db,
+            get_db=lambda: self.document.db,
             on_open_file=self.open_file,
             on_backups_changed=self._refresh_export_views,
         )
@@ -260,13 +261,21 @@ class EditorApp(tk.Tk):
         self.notebook.add(self.backups_tab, text="Zálohy")
         self.notebook.add(self.adb_tab, text="WSA / ADB")
 
+        self.notebook.bind("<<NotebookTabChanged>>", self._tab_changed)
+
+    def _tab_changed(self, _event: object) -> None:
+        if self.notebook.index("current") != 0 and not self.songs_tab.resolve():
+            self.notebook.select(0)
+        elif self.notebook.index("current") == 2:
+            self.validation_tab.run_validation()
+
     def _build_statusbar(self) -> None:
         status_frame = ttk.Frame(self, relief=tk.SUNKEN)
         status_frame.pack(fill=tk.X, side=tk.BOTTOM)
 
         self.status_var = tk.StringVar(value="Připraveno — vyberte XML soubor k otevření")
         ttk.Label(
-            status_frame, textvariable=self.status_var, anchor=tk.W, padding=(6, 4)
+            status_frame, textvariable=self.status_var, width=1, anchor=tk.W, padding=(6, 4)
         ).pack(side=tk.LEFT, fill=tk.X, expand=True)
 
         ttk.Separator(status_frame, orient=tk.VERTICAL).pack(side=tk.LEFT, fill=tk.Y, pady=2)
@@ -279,69 +288,78 @@ class EditorApp(tk.Tk):
         self.unsaved_label.bind("<Button-1>", self._show_unsaved_dialog)
 
     def _update_header(self) -> None:
-        name = str(self._db.source_path) if self._db.source_path else "(nová databáze)"
-        unsaved = self._history.unsaved_count
-        has_unsaved = unsaved > 0
+        name = (
+            str(self.document.db.source_path) if self.document.db.source_path else "(nová databáze)"
+        )
+        unsaved = self.document.history.unsaved_count
+        draft = self.songs_tab.pending
+        has_unsaved = unsaved > 0 or draft
         dirty_mark = " *" if has_unsaved else ""
         self.title(f"Editor Zpěvník / Zpěvník+ v{__version__} — {name}{dirty_mark}")
         self.file_label.configure(
             text=(
-                f"{name}{dirty_mark} | {len(self._db.songs)} písní | "
-                f"{len(self._db.playlists)} playlistů"
+                f"{Path(name).name}{dirty_mark} | {len(self.document.db.songs)} písní | "
+                f"{len(self.document.db.playlists)} playlistů"
             )
         )
-        if has_unsaved:
+        if draft:
+            self.unsaved_var.set(
+                "Rozpracovaná píseň" + (f"  ·  Další změny: {unsaved}" if unsaved else "")
+            )
+            self.unsaved_label.configure(foreground="#a34300", cursor="hand2")
+        elif has_unsaved:
             self.unsaved_var.set(f"Neuložené změny: {unsaved} * (klikněte pro detail)")
             self.unsaved_label.configure(foreground="#b00020", cursor="hand2")
         else:
             self.unsaved_var.set("Vše uloženo")
             self.unsaved_label.configure(foreground="", cursor="")
 
-        self.undo_btn.configure(state=tk.NORMAL if self._history.can_undo else tk.DISABLED)
-        self.redo_btn.configure(state=tk.NORMAL if self._history.can_redo else tk.DISABLED)
+        self.undo_btn.configure(state=tk.NORMAL if self.document.history.can_undo else tk.DISABLED)
+        self.redo_btn.configure(state=tk.NORMAL if self.document.history.can_redo else tk.DISABLED)
 
     def _show_unsaved_dialog(self, _event: object = None) -> None:
-        if self._history.unsaved_count == 0:
+        if self.document.history.unsaved_count == 0:
+            if self.songs_tab.pending:
+                self.notebook.select(0)
+                self.songs_tab.text_widget.focus_set()
             return
-        _UnsavedChangesDialog(self, self._history)
+        _UnsavedChangesDialog(self, self.document.history)
 
     def _mark_dirty(self, message: str, before: Database | None = None) -> None:
         if before is not None:
-            self._history.record(message, before, self._db)
+            self.document.history.record(message, before, self.document.db)
         self.status_var.set(message)
         self.playlists_tab.refresh_all()
         self._update_header()
 
     def _undo(self) -> None:
-        result = self._history.undo()
-        if result is None:
-            return
-        desc, prev_db = result
-        self._db = prev_db
-        self.songs_tab.refresh_all()
-        self.playlists_tab.refresh_all()
-        self._update_header()
-        self.status_var.set(f"Vráceno (Undo): {desc}")
+        self._navigate_history(False)
 
     def _redo(self) -> None:
-        result = self._history.redo()
-        if result is None:
+        self._navigate_history(True)
+
+    def _navigate_history(self, forward: bool) -> None:
+        if not self.songs_tab.resolve():
             return
-        desc, next_db = result
-        self._db = next_db
+        desc = self.document.navigate(forward)
+        if desc is None:
+            return
         self.songs_tab.refresh_all()
         self.playlists_tab.refresh_all()
+        self.validation_tab.run_validation()
         self._update_header()
-        self.status_var.set(f"Obnoveno (Redo): {desc}")
+        self.status_var.set(("Obnoveno: " if forward else "Vráceno: ") + desc)
 
     def _confirm_discard_if_dirty(self) -> bool:
-        unsaved = self._history.unsaved_count
-        if unsaved == 0:
+        if not self.document.history.unsaved_count and not self.songs_tab.pending:
             return True
-        return messagebox.askyesno(
+        choice = messagebox.askyesnocancel(
             "Neuložené změny",
-            f"Máte {unsaved} neuložených změn. Pokračovat bez uložení?",
+            "Uložit všechny úpravy do XML?",
+            detail="Volbou Ne zahodíte i případnou rozpracovanou píseň.",
+            parent=self,
         )
+        return choice is False or (choice is True and self._save_current())
 
     def _prompt_open_on_startup(self) -> None:
         self._open_dialog()
@@ -350,13 +368,11 @@ class EditorApp(tk.Tk):
         if confirm_dirty and not self._confirm_discard_if_dirty():
             return
         try:
-            db = load_database(path)
+            db = self.document.open(path)
         except (OSError, XmlFormatError) as exc:
             messagebox.showerror("Nelze otevřít XML", str(exc))
             return
 
-        self._db = db
-        self._history.reset()
         self.songs_tab.refresh_all()
         self.playlists_tab.refresh_all()
         self.validation_tab.run_validation()
@@ -380,25 +396,12 @@ class EditorApp(tk.Tk):
         if path:
             self.open_file(Path(path), confirm_dirty=False)
 
-    def _save_current(self) -> None:
-        if self._db.source_path is None:
-            self._save_as_dialog()
-            return
-        target = self._db.source_path
-        if target.exists():
-            self._backup_manager.create_backup(
-                target,
-                reason="before-save",
-                note=f"Automatická záloha před uložením {target.name}",
-            )
-        save_database(self._db, target)
-        self._history.mark_saved()
-        self.backups_tab.refresh()
-        self.merge_tab.refresh_export_choices()
-        self._update_header()
-        self.status_var.set(f"Uloženo: {target}")
+    def _save_current(self) -> bool:
+        if self.document.db.source_path is None:
+            return self._save_as_dialog()
+        return self._write(self.document.db.source_path, "before-save")
 
-    def _save_as_dialog(self) -> None:
+    def _save_as_dialog(self) -> bool:
         target_str = filedialog.asksaveasfilename(
             title="Uložit XML databázi jako",
             initialdir=str(self._backup_manager.exports_root)
@@ -408,25 +411,29 @@ class EditorApp(tk.Tk):
             defaultextension=".xml",
             filetypes=[("Zpěvník XML", "*.xml"), ("Všechny soubory", "*.*")],
         )
-        if not target_str:
-            return
-        target = Path(target_str)
-        if target.exists():
-            self._backup_manager.create_backup(target, reason="before-overwrite")
-        save_database(self._db, target)
-        self._db.source_path = target
-        self._history.mark_saved()
-        self.backups_tab.refresh()
-        self.merge_tab.refresh_export_choices()
+        return bool(target_str) and self._write(Path(target_str), "before-overwrite")
+
+    def _write(self, target: Path, reason: str) -> bool:
+        if not self.songs_tab.apply_changes():
+            return False
+        try:
+            self.document.save(target, reason)
+        except (OSError, ValueError, XmlFormatError) as exc:
+            messagebox.showerror("Uložení se nezdařilo", str(exc), parent=self)
+            return False
+        self._refresh_export_views()
         self._update_header()
-        self.status_var.set(f"Uloženo jako: {target}")
+        self.status_var.set(f"Uloženo: {target}")
+        return True
 
     def _create_backup_now(self) -> None:
-        if not self._db.songs and not self._db.playlists:
+        if not self.songs_tab.resolve():
+            return
+        if not self.document.db.songs and not self.document.db.playlists:
             messagebox.showinfo("Prázdná databáze", "Není co zálohovat.")
             return
         entry, created = self._backup_manager.create_snapshot_from_db(
-            self._db, reason="manual", note="Ruční záloha z lišty"
+            self.document.db, reason="manual", note="Ruční záloha z lišty"
         )
         self.backups_tab.refresh()
         self.status_var.set(
@@ -438,6 +445,8 @@ class EditorApp(tk.Tk):
         self.merge_tab.refresh_export_choices()
 
     def _run_validation_and_show(self) -> None:
+        if not self.songs_tab.resolve():
+            return
         report = self.validation_tab.run_validation()
         self.notebook.select(2)
         self.status_var.set(
@@ -453,13 +462,21 @@ class EditorApp(tk.Tk):
         self.notebook.select(1)
         self.playlists_tab.select_playlist(playlist_id)
 
+    def _help(self) -> None:
+        try:
+            path = guide_path()
+            if not webbrowser.open(path.as_uri()):
+                messagebox.showwarning("Nápověda", f"Otevřete příručku v prohlížeči:\n{path}")
+        except (OSError, ImportError, ValueError, webbrowser.Error) as exc:
+            messagebox.showerror("Příručku nelze otevřít", str(exc), parent=self)
+
     def _show_about(self) -> None:
         messagebox.showinfo(
             "O aplikaci",
             f"Editor Zpěvník / Zpěvník+ v{__version__}\n\n"
             "Nástroj pro úpravu, validaci, zálohování a merge XML databází\n"
             "z Android aplikací od Karla Hovorky.\n\n"
-            "Python 3.15+ | uv | tkinter/ttk",
+            "Josef Malec a Martin Malec (@brozkeff)",
         )
 
     def _on_close(self) -> None:

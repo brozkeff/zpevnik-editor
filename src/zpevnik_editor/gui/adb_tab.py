@@ -82,7 +82,7 @@ class AdbTab(ttk.Frame):
 
         ttk.Button(
             actions,
-            text="Nahrát aktuální DB do emulátoru",
+            text="Nahrát aktuální databázi",
             command=self._push_current_db,
         ).pack(side=tk.LEFT)
         ttk.Button(
@@ -92,7 +92,7 @@ class AdbTab(ttk.Frame):
         ).pack(side=tk.LEFT, padx=6)
         ttk.Button(
             actions,
-            text="Stáhnout XML z emulátoru",
+            text="Stáhnout XML ze zařízení",
             command=self._pull_from_device,
         ).pack(side=tk.LEFT)
 
@@ -110,7 +110,7 @@ class AdbTab(ttk.Frame):
         log_frame = ttk.LabelFrame(self, text="Výstup ADB", padding=4)
         log_frame.pack(fill=tk.BOTH, expand=True)
 
-        self.log_text = tk.Text(log_frame, wrap=tk.WORD, font=("Consolas", 9), state=tk.DISABLED)
+        self.log_text = tk.Text(log_frame, wrap=tk.WORD, font="TkFixedFont", state=tk.DISABLED)
         vsb = ttk.Scrollbar(log_frame, orient=tk.VERTICAL, command=self.log_text.yview)
         self.log_text.configure(yscrollcommand=vsb.set)
         self.log_text.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)

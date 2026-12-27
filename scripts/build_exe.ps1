@@ -32,6 +32,9 @@ $BuildDir = Join-Path $RepoRoot "build"
 $IconPath = Join-Path $RepoRoot "src\zpevnik_editor\assets\app_icon.ico"
 $AssetsSrc = Join-Path $RepoRoot "src\zpevnik_editor\assets"
 
+& $UvCmd run python "src/zpevnik_editor/guide.py"
+if ($LASTEXITCODE -ne 0) { throw "Příručku se nepodařilo sestavit." }
+
 Write-Host "==> Spouštím PyInstaller (--onefile, --windowed)..." -ForegroundColor Cyan
 & $UvCmd run --with pyinstaller pyinstaller `
     --noconfirm `
@@ -42,10 +45,13 @@ Write-Host "==> Spouštím PyInstaller (--onefile, --windowed)..." -ForegroundCo
     --icon "$IconPath" `
     --paths "src" `
     --add-data "$AssetsSrc;zpevnik_editor\assets" `
+    --add-data "build/prirucka.html;zpevnik_editor" `
+    --exclude-module markdown `
     --distpath "$DistDir" `
     --workpath "$BuildDir" `
     "src/zpevnik_editor/__main__.py"
 
+if ($LASTEXITCODE -ne 0) { throw "PyInstaller selhal." }
 $ExePath = Join-Path $DistDir "ZpevnikEditor.exe"
 if (-not (Test-Path $ExePath)) {
     throw "Kompilace selhala: nebyl nalezen $ExePath"
@@ -60,6 +66,7 @@ if (Test-Path $StageDir) {
 }
 New-Item -ItemType Directory -Force -Path $StageDir | Out-Null
 
+Copy-Item "build/prirucka.html" $StageDir
 Copy-Item $ExePath (Join-Path $StageDir "ZpevnikEditor.exe")
 foreach ($doc in @("LICENSE", "README.md", "CHANGELOG.md")) {
     $SrcDoc = Join-Path $RepoRoot $doc

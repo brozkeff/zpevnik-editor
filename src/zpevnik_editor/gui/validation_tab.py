@@ -6,6 +6,7 @@ import tkinter as tk
 from collections.abc import Callable
 from tkinter import ttk
 
+from zpevnik_editor.gui.tables import layout_table
 from zpevnik_editor.models import Database, SongKey
 from zpevnik_editor.validator import Severity, ValidationIssue, ValidationReport, validate_database
 
@@ -72,10 +73,7 @@ class ValidationTab(ttk.Frame):
         self.tree.tag_configure("warning", foreground="#9a5b00")
         self.tree.tag_configure("info", foreground="#37474f")
 
-        vsb = ttk.Scrollbar(body, orient=tk.VERTICAL, command=self.tree.yview)
-        self.tree.configure(yscrollcommand=vsb.set)
-        self.tree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
-        vsb.pack(side=tk.RIGHT, fill=tk.Y)
+        layout_table(self.tree)
         self.tree.bind("<Double-1>", self._on_double_click)
 
         hint = ttk.Label(self, text="Dvojklikem na nález otevřete dotčenou píseň nebo playlist.")

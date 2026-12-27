@@ -52,7 +52,7 @@ class Tooltip:
             borderwidth=1,
             padx=6,
             pady=3,
-            font=("Segoe UI", 9),
+            font="TkDefaultFont",
         )
         label.pack()
         self._tip_window = win
