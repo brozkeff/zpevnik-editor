@@ -26,9 +26,6 @@ if (-not (Get-Command $UvCmd -ErrorAction SilentlyContinue)) {
     }
 }
 
-Write-Host "==> Generování ikon..." -ForegroundColor Cyan
-& $UvCmd run python scripts/generate_assets.py
-
 $DistDir = Join-Path $RepoRoot "dist"
 $ReleaseDir = Join-Path $RepoRoot "release"
 $BuildDir = Join-Path $RepoRoot "build"

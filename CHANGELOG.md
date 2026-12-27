@@ -4,6 +4,10 @@ Formát vychází z [Keep a Changelog](https://keepachangelog.com/cs/1.1.0/) a p
 
 ## [Unreleased]
 
+### Fixed
+
+- Sestavení na Windows a Linuxu již nepřegenerovává uložené ikony.
+
 ## [0.3.1] - 2026-12-27
 
 ### Added
