@@ -75,9 +75,9 @@ jobs:
       - run: uv python install "$UV_PYTHON"
         shell: bash
       - run: uv sync --locked --group release
-      - name: Install Linux Tk headers
+      - name: Install Linux Tk headers and smoke-test tools
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y tcl-dev tk-dev fonts-dejavu-core
+        run: sudo apt-get update && sudo apt-get install -y tcl-dev tk-dev fonts-dejavu-core x11-utils xvfb xauth
       - name: Stage Linux
         if: runner.os == 'Linux'
         env:
