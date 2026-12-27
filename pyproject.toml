@@ -1,11 +1,11 @@
 [project]
 name = "zpevnik-editor"
 version = "0.4.1"
-authors = [{ name = "Josef Malec" }, { name = "Martin Malec" }]
-description = "Tkinter editor, validátor, zálohování a merge XML databází aplikací Zpěvník a Zpěvník+ (Karel Hovorka)."
+authors = [{ name = "Martin Malec" }, { name = "Josef Malec" }, { name = "Přispěvatelé" }]
+description = "Desktopová aplikace pro správu a úpravy XML exportů zpěvníků z Android aplikací Zpěvník a Zpěvník+ Karla Hovorky"
 readme = "README.md"
 license = "EUPL-1.2"
-requires-python = ">=3.10"
+requires-python = ">=3.15"
 dependencies = []
 
 [dependency-groups]
@@ -13,7 +13,9 @@ dev = [
     "Markdown>=3.7",
     "pytest>=8.3",
     "ruff>=0.8",
+    "ty",
 ]
+release = ["pyinstaller==6.22.3", "jsonschema"]
 
 [tool.uv]
 package = false
@@ -24,8 +26,10 @@ testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 100
-target-version = "py310"
+target-version = "py315"
 src = ["src", "tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
+# Zachovat dosavadní chování str() u výčtů použitých editorem.
+ignore = ["UP042"]

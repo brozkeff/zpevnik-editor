@@ -8,7 +8,7 @@ if ! command -v uv >/dev/null 2>&1; then
     fi
 fi
 # Distribuční Tk obvykle vykresluje písmo přes Xft.
-if [ "$(uname -s)" = Linux ] && [ -z "${UV_PYTHON:-}" ] && /usr/bin/python3 -c 'import sys, tkinter; sys.exit(sys.version_info < (3, 10))' 2>/dev/null; then
+if [ "$(uname -s)" = Linux ] && [ -z "${UV_PYTHON:-}" ] && /usr/bin/python3 -c 'import sys, tkinter; sys.exit(sys.version_info[:2] != (3, 15))' 2>/dev/null; then
     export UV_PYTHON=/usr/bin/python3
 fi
 case "$(uname -s)" in

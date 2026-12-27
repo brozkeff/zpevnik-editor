@@ -4,10 +4,10 @@ Tento soubor definuje závazná pravidla pro vývoj a údržbu projektu **Editor
 
 ## Prostředí a architektura
 
-- Projekt používá `uv` a CPython 3.10 nebo novější. Ověřujte i kompatibilitu s Pythonem 3.15.
+- Projekt používá `uv` a CPython 3.15. Stejnou verzi používá CI i sestavení vydání.
 - GUI používá Tkinter a ttk. Styly patří do `gui/theme.py`, práci se souborem a historií řídí `Document`. Při změně výběru chraňte rozepsanou píseň. Uložení musí zahrnout i formulář.
 - Windows používá `launcher.cmd`. Linux a macOS používají `launcher.sh` se společným nastavením v `scripts/unix_env.sh`. macOS čeká na ověření na skutečném Macu s Apple Silicon. Balíčky vytváříme jen pro Windows a Linux.
-- Jádro používá standardní knihovnu. Vývojové závislosti zahrnují pytest, Ruff a Python-Markdown. PyInstaller spouštíme přes `uv run --with pyinstaller`.
+- Jádro používá standardní knihovnu. Vývojové závislosti zahrnují pytest, Ruff, ty a Python-Markdown. PyInstaller je uzamčený ve skupině `release`.
 - Text nápovědy upravujte v `docs/user/README.md`. Při změnách GUI aktualizujte snímky s ukázkovými daty. Nápovědu generuje `guide.py` při sestavení i při otevření ze zdrojů. Vygenerované HTML nepatří do Gitu.
 - Ikony jsou hotové podklady. Sestavovací skripty nesmějí spouštět `scripts/generate_assets.py`.
 

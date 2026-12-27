@@ -1,5 +1,5 @@
 ---
-status: Accepted
+status: "Superseded: by 0010 Jednotná verze Pythonu.md"
 date: 2026-12-27
 ---
 
