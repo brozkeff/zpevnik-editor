@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from collections import defaultdict
 from dataclasses import dataclass
-from enum import StrEnum
+from enum import Enum
 
 from zpevnik_editor.dedup import normalize_title
 from zpevnik_editor.models import XML_NAMESPACE, Database, SongKey
@@ -15,7 +15,7 @@ _INT_RE = re.compile(r"^-?\d+$")
 _INVALID_XML_CHAR_RE = re.compile(r"[\x00-\x08\x0B\x0C\x0E-\x1F\x7F\uFFFE\uFFFF]")
 
 
-class Severity(StrEnum):
+class Severity(str, Enum):
     ERROR = "error"
     WARNING = "warning"
     INFO = "info"

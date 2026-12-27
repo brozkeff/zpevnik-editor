@@ -149,7 +149,7 @@ class BackupManager:
             return []
         try:
             raw = json.loads(self.manifest_path.read_text(encoding="utf-8"))
-        except OSError, json.JSONDecodeError:
+        except (OSError, json.JSONDecodeError):
             return []
         entries: list[BackupEntry] = []
         for item in raw:

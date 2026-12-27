@@ -3,25 +3,25 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from enum import StrEnum
+from enum import Enum
 
 from zpevnik_editor.dedup import DuplicateCandidate, find_cross_db_duplicates, normalize_title
 from zpevnik_editor.models import Database, Playlist, PlaylistEntry, Song, SongKey
 
 
-class ConflictResolution(StrEnum):
+class ConflictResolution(str, Enum):
     KEEP_A = "keep_a"
     KEEP_B = "keep_b"
     KEEP_BOTH = "keep_both"  # B dostane nové [local] ID
 
 
-class DuplicateResolution(StrEnum):
+class DuplicateResolution(str, Enum):
     KEEP_BOTH = "keep_both"
     MERGE_INTO_A = "merge_into_a"  # reference na B se přemapují na A
     MERGE_INTO_B = "merge_into_b"  # reference na A se přemapují na B
 
 
-class PlaylistMergeMode(StrEnum):
+class PlaylistMergeMode(str, Enum):
     UNION_A_FIRST = "union_a_first"
     KEEP_A = "keep_a"
     KEEP_B = "keep_b"

@@ -24,10 +24,23 @@ def remote_export_path(package: str = DEFAULT_PACKAGE) -> str:
 
 
 def find_adb_executable() -> str | None:
-    """Vyhledá `adb.exe` v PATH nebo ve standardních instalačních cestách na Windows."""
+    """Vyhledá ADB v PATH a v běžných umístěních Android SDK."""
     in_path = shutil.which("adb")
     if in_path:
         return in_path
+
+    if os.name != "nt":
+        roots = [
+            Path(os.environ[key])
+            for key in ("ANDROID_HOME", "ANDROID_SDK_ROOT")
+            if os.environ.get(key)
+        ]
+        roots.extend((Path.home() / "Library/Android/sdk", Path.home() / "Android/Sdk"))
+        for root in roots:
+            adb = root / "platform-tools/adb"
+            if adb.is_file() and os.access(adb, os.X_OK):
+                return str(adb)
+        return None
 
     local_app_data = os.environ.get("LOCALAPPDATA", "")
     candidates: list[Path] = [
