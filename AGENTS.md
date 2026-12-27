@@ -7,8 +7,8 @@ Tento soubor definuje závazná pravidla pro vývoj a údržbu projektu **Editor
 - **Python / balíčky:** používá se `uv` s CPython **3.15+** (`requires-python = ">=3.15"`).
 - **Runtime závislosti:** nulové externí závislosti — vše běží čistě na standardní knihovně Pythonu.
 - **Dev závislosti:** `pytest` a `ruff`.
-- **GUI:** desktopová aplikace pro **Windows** postavená na `tkinter` / `ttk`.
-- **Spouštění:** hlavní vstupní bod pro uživatele je `launcher.cmd` (automaticky najde `uv` a spustí `python -m zpevnik_editor`).
+- **GUI:** desktopová aplikace pro **Windows a Linux** postavená na `tkinter` / `ttk`.
+- **Spouštění:** hlavní vstupní bod pro uživatele je `launcher.cmd` na Windows a `launcher.sh` na Linuxu (spouštějí aplikaci přes `uv`).
 
 ## Verzování, dokumentace a ADR
 

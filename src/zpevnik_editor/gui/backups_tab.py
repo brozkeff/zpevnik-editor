@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import os
+import subprocess
+import sys
 import tkinter as tk
 from collections.abc import Callable
 from pathlib import Path
@@ -183,4 +185,10 @@ class BackupsTab(ttk.Frame):
     def _open_folder(self) -> None:
         root = self._backup_manager.exports_root.resolve()
         root.mkdir(parents=True, exist_ok=True)
-        os.startfile(str(root))
+        try:
+            if sys.platform == "win32":
+                os.startfile(str(root))
+            else:
+                subprocess.Popen(["xdg-open", str(root)])
+        except OSError as exc:
+            messagebox.showerror("Chyba", f"Složku se nepodařilo otevřít:\n{exc}")

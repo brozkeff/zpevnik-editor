@@ -54,7 +54,7 @@ class AdbTab(ttk.Frame):
             "write", lambda *_: self.remote_var.set(remote_export_path(self.package_var.get()))
         )
 
-        ttk.Label(cfg, text="Cesta k adb.exe:").grid(row=0, column=0, sticky=tk.W, pady=2)
+        ttk.Label(cfg, text="Cesta k adb:").grid(row=0, column=0, sticky=tk.W, pady=2)
         ttk.Entry(cfg, textvariable=self.adb_path_var).grid(
             row=0, column=1, sticky=tk.EW, padx=6, pady=2
         )
@@ -136,8 +136,8 @@ class AdbTab(ttk.Frame):
 
     def _browse_adb(self) -> None:
         path = filedialog.askopenfilename(
-            title="Vybrat adb.exe",
-            filetypes=[("ADB executable", "adb.exe"), ("Všechny soubory", "*.*")],
+            title="Vybrat adb",
+            filetypes=[("Všechny soubory", "*")],
         )
         if path:
             self.adb_path_var.set(path)

@@ -1,6 +1,7 @@
 [project]
 name = "zpevnik-editor"
-version = "0.3.0"
+version = "0.3.1"
+authors = [{ name = "Josef Malec" }, { name = "Martin Malec" }]
 description = "Tkinter editor, validátor, zálohování a merge XML databází aplikací Zpěvník a Zpěvník+ (Karel Hovorka)."
 readme = "README.md"
 license = "EUPL-1.2"

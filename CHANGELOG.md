@@ -4,6 +4,17 @@ Formát vychází z [Keep a Changelog](https://keepachangelog.com/cs/1.1.0/) a p
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-27
+
+### Added
+
+- Spouštěcí a sestavovací skript pro Linux.
+- Martin Malec mezi autory projektu.
+
+### Fixed
+
+- Otevření složky záloh v Linuxu a výběr programu ADB.
+
 ## [0.3.0] - 2026-12-26
 
 ### Added

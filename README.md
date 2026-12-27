@@ -2,9 +2,11 @@
 
 Desktopový nástroj (Python 3.15+, `uv`, `tkinter`) pro úpravu, validaci, zálohování, deduplikaci a merge XML databází písní a playlistů z aplikací **Zpěvník** a **Zpěvník+** od Karla Hovorky.
 
+Autoři: Josef Malec a Martin Malec ([@brozkeff](https://github.com/brozkeff)).
+
 ## Spuštění
 
-Spusťte [`launcher.cmd`](launcher.cmd) (dvojklikem nebo z příkazové řádky). Veškeré soubory i volby se zadávají graficky v okně aplikace.
+Na Windows spusťte [`launcher.cmd`](launcher.cmd), na Linuxu `./launcher.sh`. Na obou systémech je potřeba `uv` a Python s podporou Tkinteru. Na Linuxu je navíc potřeba grafické prostředí. Veškeré soubory i volby se zadávají graficky v okně aplikace.
 
 Ručně z terminálu:
 
@@ -12,6 +14,12 @@ Ručně z terminálu:
 $env:PYTHONPATH = "src"
 uv run python -m zpevnik_editor
 ```
+
+Na Linuxu musí být pro synchronizaci Android zařízení dostupný `adb` v PATH nebo jej vyberte v aplikaci. WSA je prostředí Windows. Otevření složky záloh používá `xdg-open`.
+
+## Sestavení
+
+Na Windows použijte `scripts/build_exe.ps1`. Na Linuxu spusťte `./scripts/build_linux.sh`; skript vytvoří spustitelný soubor v `dist/` a ZIP s dokumentací v `release/`. PyInstaller sestavuje balíček pro systém a architekturu, na kterých běží.
 
 ## Hlavní funkce
 
