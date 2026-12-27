@@ -16,6 +16,7 @@ Formát vychází z [Keep a Changelog](https://keepachangelog.com/cs/1.1.0/) a p
 
 - Spuštění ze zdrojů, testy a sestavení používají Python 3.15.
 - Linuxový balíček používá Tk s vyhlazováním písma přes Xft.
+- Balíček pro Windows používá systémový Microsoft Visual C++ Redistributable (x64).
 - Web odkazuje na obě aplikace v Google Play a ukazuje náhled editoru ve 32 barvách.
 
 ## [0.4.1] - 2026-12-27

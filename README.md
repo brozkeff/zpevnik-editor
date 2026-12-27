@@ -14,6 +14,8 @@ projekt poskytovaný bez záruky, nezávislý na [aplikacích Karla Hovorky](htt
 
 Rozbalte celý ZIP do složky, kam můžete zapisovat. Ve Windows spusťte `ZpevnikEditor.exe`, na Linuxu `./ZpevnikEditor`. Pokud při rozbalení zmizelo oprávnění ke spuštění, obnovte ho příkazem `chmod +x ZpevnikEditor`. Vedle programu vznikne složka `exporty` se zálohami.
 
+Windows potřebují [Microsoft Visual C++ Redistributable v14 (x64)](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170). Pokud ho už máte, stačí rozbalit ZIP.
+
 Otevřete export z telefonu. První upravenou verzi uložte přes **Uložit jako** pod novým názvem. **Použít změny** upraví píseň v paměti. **Uložit** zapíše do XML celý zpěvník včetně rozepsané písně.
 
 [Česká příručka se snímky obrazovky](docs/user/README.md) je v programu dostupná přes **Nápověda → Uživatelská příručka** nebo F1. V ZIP ji najdete také jako `prirucka.html`. Funguje bez internetu.

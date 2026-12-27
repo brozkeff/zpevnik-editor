@@ -74,6 +74,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.14.0'
       - run: uv python install "$UV_PYTHON"
         shell: bash
       - run: uv sync --locked --group release
@@ -120,6 +122,37 @@ jobs:
         run: >-
           sh scripts/smoke_linux.sh "release/zpevnik-editor-v$VERSION-linux-x86_64.zip"
           "$VERSION" ubuntu:22.04 ubuntu:24.04 ubuntu:26.04 debian:12 debian:13
+      - name: Test Windows ZIP with system runtime
+        if: runner.os == 'Windows'
+        env:
+          VERSION: ${{ needs.validate.outputs.version }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $Name = "zpevnik-editor-v$env:VERSION-win64"
+          Expand-Archive "release/$Name.zip" "$env:RUNNER_TEMP/smoke"
+          $Executable = (Resolve-Path "$env:RUNNER_TEMP/smoke/$Name/ZpevnikEditor.exe").Path
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          Start-Process $Executable
+          try {
+            $started = $false
+            for ($attempt = 0; $attempt -lt 30; $attempt++) {
+              $windows = Get-Process -Name ZpevnikEditor -ErrorAction SilentlyContinue |
+                Where-Object { $_.Path -eq $Executable -and $_.MainWindowHandle -ne 0 }
+              if ($windows | Where-Object {
+                $_.MainWindowTitle -like "*v$env:VERSION*" -or
+                $_.MainWindowTitle -eq 'Otevřít XML databázi'
+              }) {
+                $started = $true
+                break
+              }
+              Start-Sleep -Seconds 1
+            }
+            if (-not $started) { throw 'Editor did not open its window.' }
+          } finally {
+            Get-Process -Name ZpevnikEditor -ErrorAction SilentlyContinue |
+              Where-Object { $_.Path -eq $Executable } | Stop-Process -ErrorAction SilentlyContinue
+          }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-${{ matrix.platform }}
@@ -160,10 +193,18 @@ jobs:
           PRERELEASE: ${{ needs.validate.outputs.prerelease }}
         run: |
           set -euo pipefail
+          gh api "repos/$GH_REPO/contents/CHANGELOG.md?ref=$TAG" --jq .content |
+            base64 --decode |
+            awk -v version="${TAG#v}" '
+              index($0, "## [" version "]") == 1 { found = 1; next }
+              /^## / { found = 0 }
+              found { print }
+            ' > /tmp/release-notes.md
+          grep -q '[^[:space:]]' /tmp/release-notes.md
           if gh release view "$TAG" --json isDraft --jq .isDraft > /tmp/release-draft; then
             [[ $(cat /tmp/release-draft) == true ]] || { echo 'Release already published' >&2; exit 1; }
           else
-            args=(--draft --verify-tag --title "$TAG" --generate-notes)
+            args=(--draft --verify-tag --title "$TAG" --notes-file /tmp/release-notes.md)
             [[ "$PRERELEASE" == true ]] && args+=(--prerelease)
             gh release create "$TAG" "${args[@]}"
           fi

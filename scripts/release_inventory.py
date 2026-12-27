@@ -48,10 +48,16 @@ def reviewed_components(platform):
         return tomllib.load(stream)["components"]
 
 
-def classify(name, source, kind, platform, reviewed):
+def classify(name, source, kind, platform, reviewed, windows_files):
     path = Path(source).absolute()
     normalized = name.replace("\\", "/")
     basename = normalized.rsplit("/", 1)[-1].lower()
+    if basename in windows_files:
+        key, expected, _ = windows_files[basename]
+        if not path.resolve().is_relative_to(PYTHON):
+            return None
+        with path.open("rb") as stream:
+            return key if hashlib.file_digest(stream, "sha256").hexdigest() == expected else None
     if name in reviewed:
         key, expected = reviewed[name]
         with path.open("rb") as stream:
@@ -93,7 +99,7 @@ def classify(name, source, kind, platform, reviewed):
         }:
             return "tcl"
         if normalized.startswith("_tk_data/") or basename in {
-            "libtcl9tk9.0.so", "tk90.dll", "tk9.0.dll",
+            "libtcl9tk9.0.so", "tcl9tk90.dll", "tk90.dll", "tk9.0.dll",
         }:
             return "tk"
     return None
@@ -126,6 +132,12 @@ def collect(stage, platform):
     }
     for key, entry in reviewed.items():
         components[key] = {**entry, "notices": [DATA / path for path in entry["notices"]]}
+    windows_files = {}
+    if platform == "windows":
+        from release_data.windows import components as windows_components
+
+        additions, windows_files = windows_components(PYTHON)
+        components.update(additions)
     import tkinter
 
     interp = tkinter.Tcl()
@@ -159,11 +171,14 @@ def collect(stage, platform):
         for name, source, kind in entries(filename, platform):
             if kind in {"OPTION", "DEPENDENCY", "SYMLINK"}:
                 continue
-            key = classify(name, source, kind, platform, reviewed_files)
+            key = classify(name, source, kind, platform, reviewed_files, windows_files)
             if key is None:
                 unknown.append(f"{name} ({kind}, {source})")
             elif key != "project":
                 found.add(key)
+                basename = name.replace("\\", "/").rsplit("/", 1)[-1].lower()
+                if basename in windows_files:
+                    found.update(windows_files[basename][2])
     if unknown:
         raise SystemExit("Bez ověřené licence nelze balíček vydat:\n" + "\n".join(sorted(unknown)))
 

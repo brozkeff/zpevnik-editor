@@ -32,6 +32,14 @@ GitHub Actions ověřují spuštění a načtení Xft z jednoho ZIPu na Ubuntu
 22.04, 24.04, 26.04 a Debianu 12 a 13 bez instalace Pythonu nebo uv.
 ADB si uživatel instaluje zvlášť.
 
+Windows používají systémovou knihovnu Universal CRT a [Microsoft Visual C++
+Redistributable v14 (x64)](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170).
+Tyto knihovny dodává Microsoft. Kontrola spouští rozbalený editor s cestou
+k systémovým adresářům Windows, odkud se runtime načte.
+Soupis součástí Windows vychází z vydání Python Build Standalone
+`20261201` pro CPython 3.15.2. Při změně sestavení ověřte znovu původ
+souborů, jejich otisky a licenční texty.
+
 Při sestavení se nejprve vytvoří obsah ZIPu. Kontrola třídí položky z
 PyInstalleru, kopíruje licenční texty do `third-party/` a zastaví vydání,
 pokud najde nepřiřazenou položku. Linux přebírá oznámení z balíčků Ubuntu.

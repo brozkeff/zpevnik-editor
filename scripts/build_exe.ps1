@@ -30,8 +30,6 @@ if (-not (Get-Command $UvCmd -ErrorAction SilentlyContinue)) {
 $DistDir = Join-Path $RepoRoot "dist"
 $ReleaseDir = Join-Path $RepoRoot "release"
 $BuildDir = Join-Path $RepoRoot "build"
-$IconPath = Join-Path $RepoRoot "src\zpevnik_editor\assets\app_icon.ico"
-$AssetsSrc = Join-Path $RepoRoot "src\zpevnik_editor\assets"
 
 $PackageName = "zpevnik-editor-v$Version-win64"
 $StageDir = Join-Path $BuildDir $PackageName
@@ -46,17 +44,9 @@ if ($env:ZPEVNIK_PACKAGE_ONLY -ne "1") {
     & $UvCmd run --locked --group release pyinstaller `
         --noconfirm `
         --clean `
-        --onefile `
-        --windowed `
-        --name "ZpevnikEditor" `
-        --icon "$IconPath" `
-        --paths "src" `
-        --add-data "$AssetsSrc;zpevnik_editor\assets" `
-        --add-data "build/prirucka.html;zpevnik_editor" `
-        --exclude-module markdown `
         --distpath "$DistDir" `
         --workpath "$BuildDir" `
-        "src/zpevnik_editor/__main__.py"
+        "scripts/ZpevnikEditor.spec"
 
     if ($LASTEXITCODE -ne 0) { throw "PyInstaller selhal." }
     $ExePath = Join-Path $DistDir "ZpevnikEditor.exe"
