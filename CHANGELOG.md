@@ -4,6 +4,13 @@ Formát vychází z [Keep a Changelog](https://keepachangelog.com/cs/1.1.0/) a p
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-27
+
+### Fixed
+
+- Okno Neuložené změny a výběr písní pro playlist převezmou ovládání až po zobrazení. Tlačítko Zavřít zůstane viditelné i v menším okně.
+- V okně Neuložené změny lze porovnat rozepsanou píseň, jednotlivé kroky i stav databáze od posledního uložení.
+
 ## [0.4.0] - 2026-12-27
 
 ### Added

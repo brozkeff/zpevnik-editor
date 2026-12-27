@@ -12,10 +12,12 @@ class Document:
     def __init__(self, backups: BackupManager) -> None:
         self.backups = backups
         self.db = Database()
+        self.saved = Database()
         self.history = HistoryStack()
 
     def open(self, path: Path) -> Database:
         self.db = load_database(path)
+        self.saved = self.db.copy()
         self.history.reset()
         return self.db
 
@@ -24,6 +26,7 @@ class Document:
             self.backups.create_backup(target, reason=reason)
         save_database(self.db, target)
         self.db.source_path = target
+        self.saved = self.db.copy()
         self.history.mark_saved()
 
     def navigate(self, forward: bool) -> str | None:

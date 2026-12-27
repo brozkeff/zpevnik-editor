@@ -34,7 +34,6 @@ class _AddSongDialog(tk.Toplevel):
         self.title("Přidat píseň do playlistu")
         self.geometry("620x420")
         self.transient(parent.winfo_toplevel())
-        self.grab_set()
 
         self._db = db
         self.result: list[SongKey] = []
@@ -46,7 +45,6 @@ class _AddSongDialog(tk.Toplevel):
         self.search_var.trace_add("write", lambda *_: self._refresh())
         entry = ttk.Entry(top, textvariable=self.search_var)
         entry.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=6)
-        entry.focus_set()
 
         body = ttk.Frame(self, padding=(6, 0, 6, 0))
         body.pack(fill=tk.BOTH, expand=True)
@@ -67,6 +65,9 @@ class _AddSongDialog(tk.Toplevel):
         ttk.Button(btns, text="Přidat vybrané", command=self._confirm).pack(side=tk.RIGHT)
 
         self._refresh()
+        self.wait_visibility()
+        self.grab_set()
+        entry.focus_set()
 
     def _refresh(self) -> None:
         query = self.search_var.get().strip().lower()

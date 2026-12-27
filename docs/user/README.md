@@ -31,6 +31,10 @@ Když přejdete na jinou píseň nebo kartu, editor se zeptá, co s rozepsanými
 
 **Vrátit změny** obnoví formulář podle databáze v paměti. Pro již použité úpravy slouží **Zpět** a **Vpřed** na horní liště. Kliknutím na počet neuložených změn vpravo dole zobrazíte jejich přehled. Po vrácení dříve uložené změny znovu uložte XML.
 
+V okně **Neuložené změny** vyberte řádek. **Rozepsáno** ukazuje úpravy ve formuláři před použitím. **Souhrn** porovná databázi v paměti s posledním uložením. Pod ním můžete vybrat jednotlivé kroky historie. Znaménko minus označuje původní hodnotu, plus novou. Okno zavřete klávesou Esc nebo tlačítkem **Zavřít**.
+
+![Porovnání původního a nového názvu písně v okně Neuložené změny](zmeny.png)
+
 Při zavření okna nebo otevření jiného souboru se dotaz týká **celé databáze**. Volba **Ne** v tomto dialogu zahodí všechny neuložené úpravy.
 
 ## Playlisty

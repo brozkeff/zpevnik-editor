@@ -7,6 +7,7 @@ from collections.abc import Callable
 from tkinter import messagebox, ttk
 
 from zpevnik_editor.chords import find_chord_spans
+from zpevnik_editor.gui.changes import field_changes
 from zpevnik_editor.gui.icons import IconManager
 from zpevnik_editor.gui.song_table import Columns, SongTable
 from zpevnik_editor.gui.tables import layout_table
@@ -67,6 +68,9 @@ class SongsTab(ttk.Frame):
     @property
     def pending(self) -> bool:
         return not self._loading and self._values() != self._baseline
+
+    def draft_changes(self) -> list[str]:
+        return field_changes(self._baseline, self._values())
 
     def _changed(self, *_args: object) -> None:
         if not self._loading:

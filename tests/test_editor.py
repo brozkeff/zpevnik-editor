@@ -93,3 +93,26 @@ def test_merge_changed_inputs(editor, tmp_path):
     assert tab._plan
     tab.path_a_var.set("")
     assert tab._plan is None
+
+
+def test_click_change_details(editor):
+    from zpevnik_editor.gui.changes import ChangesDialog
+
+    editor.document.saved = editor.document.db.copy()
+    tab = editor.songs_tab
+    tab.var_title.set("Smrk")
+    assert tab.apply_changes()
+    tab.text_widget.insert("1.0", "Rozepsaný text")
+    editor.update()
+    editor.unsaved_label.event_generate("<Button-1>")
+    editor.update()
+    dialog = next(w for w in editor.winfo_children() if isinstance(w, ChangesDialog))
+    assert dialog.detail.winfo_viewable()
+    assert "+Rozepsaný text" in dialog.detail.get("1.0", "end")
+    for row in ("total", "0"):
+        dialog.tree.selection_set(row)
+        editor.update()
+        text = dialog.detail.get("1.0", "end")
+        assert "-Les" in text and "+Smrk" in text
+    dialog.destroy()
+    assert tab.pending

@@ -14,6 +14,7 @@ from zpevnik_editor.document import Document
 from zpevnik_editor.gui import theme
 from zpevnik_editor.gui.adb_tab import AdbTab
 from zpevnik_editor.gui.backups_tab import BackupsTab
+from zpevnik_editor.gui.changes import ChangesDialog
 from zpevnik_editor.gui.icons import IconManager
 from zpevnik_editor.gui.merge_tab import MergeTab
 from zpevnik_editor.gui.playlists_tab import PlaylistsTab
@@ -21,65 +22,9 @@ from zpevnik_editor.gui.songs_tab import SongsTab
 from zpevnik_editor.gui.tooltip import Tooltip
 from zpevnik_editor.gui.validation_tab import ValidationTab
 from zpevnik_editor.guide import guide_path
-from zpevnik_editor.history import HistoryStack
 from zpevnik_editor.models import Database, SongKey
 from zpevnik_editor.paths import default_exports_dir
 from zpevnik_editor.xml_io import XmlFormatError
-
-
-class _UnsavedChangesDialog(tk.Toplevel):
-    """Přehledný seznam neuložených změn od posledního uložení."""
-
-    def __init__(self, parent: tk.Misc, history: HistoryStack) -> None:
-        super().__init__(parent)
-        self.title("Neuložené změny")
-        self.geometry("620x360")
-        self.transient(parent.winfo_toplevel())
-        self.grab_set()
-
-        entries = history.unsaved_entries()
-        header = ttk.Label(
-            self,
-            text=(
-                f"Počet neuložených změn: {len(entries)}"
-                if entries
-                else "Aktuálně nejsou žádné neuložené změny."
-            ),
-            font="TkHeadingFont",
-            padding=(8, 8, 8, 4),
-        )
-        header.pack(anchor=tk.W)
-
-        body = ttk.Frame(self, padding=(8, 0, 8, 4))
-        body.pack(fill=tk.BOTH, expand=True)
-
-        tree = ttk.Treeview(
-            body,
-            columns=("num", "time", "dir", "desc"),
-            show="headings",
-            selectmode="browse",
-        )
-        tree.heading("num", text="#")
-        tree.heading("time", text="Čas")
-        tree.heading("dir", text="Směr")
-        tree.heading("desc", text="Popis změny")
-        tree.column("num", width=40, anchor=tk.CENTER)
-        tree.column("time", width=75, anchor=tk.CENTER)
-        tree.column("dir", width=75, anchor=tk.CENTER)
-        tree.column("desc", width=390)
-
-        for idx, (direction, entry) in enumerate(entries, start=1):
-            dir_label = "Změna" if direction == "+" else "Vráceno"
-            tree.insert("", tk.END, values=(idx, entry.timestamp, dir_label, entry.description))
-
-        vsb = ttk.Scrollbar(body, orient=tk.VERTICAL, command=tree.yview)
-        tree.configure(yscrollcommand=vsb.set)
-        tree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
-        vsb.pack(side=tk.RIGHT, fill=tk.Y)
-
-        btns = ttk.Frame(self, padding=8)
-        btns.pack(fill=tk.X)
-        ttk.Button(btns, text="Zavřít", command=self.destroy).pack(side=tk.RIGHT)
 
 
 class EditorApp(tk.Tk):
@@ -304,7 +249,7 @@ class EditorApp(tk.Tk):
         )
         if draft:
             self.unsaved_var.set(
-                "Rozpracovaná píseň" + (f"  ·  Další změny: {unsaved}" if unsaved else "")
+                "Rozpracovaná píseň (detail)" + (f"  ·  Další změny: {unsaved}" if unsaved else "")
             )
             self.unsaved_label.configure(foreground="#a34300", cursor="hand2")
         elif has_unsaved:
@@ -318,12 +263,9 @@ class EditorApp(tk.Tk):
         self.redo_btn.configure(state=tk.NORMAL if self.document.history.can_redo else tk.DISABLED)
 
     def _show_unsaved_dialog(self, _event: object = None) -> None:
-        if self.document.history.unsaved_count == 0:
-            if self.songs_tab.pending:
-                self.notebook.select(0)
-                self.songs_tab.text_widget.focus_set()
-            return
-        _UnsavedChangesDialog(self, self.document.history)
+        draft = self.songs_tab.draft_changes()
+        if self.document.history.unsaved_count or draft:
+            ChangesDialog(self, self.document, draft)
 
     def _mark_dirty(self, message: str, before: Database | None = None) -> None:
         if before is not None:

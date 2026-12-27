@@ -15,6 +15,7 @@ Tento soubor definuje závazná pravidla pro vývoj a údržbu projektu **Editor
 
 - **Changelog:** `CHANGELOG.md` ve formátu [Keep a Changelog](https://keepachangelog.com/cs/1.1.0/).
 - **Verze:** [SemVer](https://semver.org/lang/cs/) (udržovat konzistentně v `pyproject.toml` i `src/zpevnik_editor/__init__.py`).
+- Každou další opravu po sestavení vydání vydejte s novým číslem opravné verze. Aktualizujte i `uv.lock` a changelog. Předchozí distribuční ZIP nepřepisujte.
 - **ADR:** zásadní architektonická a produktová rozhodnutí zaznamenávat jako krátký záznam (MADR styl) do `docs/decisions/`.
 
 - U ADR zachovejte české nadpisy a metadata `status` a `date`. Strukturu ověřte příkazem `mdschema check "docs/decisions/*.md" --schema docs/decisions/.mdschema`.
