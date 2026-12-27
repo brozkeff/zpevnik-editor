@@ -24,11 +24,11 @@ h2 { font-size: 1.65rem; }
 .features h2 { font-size: 1.2rem; }
 .section { padding-block: 4rem; }
 .section > p { max-width: 70ch; }
-.downloads { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; max-width: 46rem; margin-block: 2rem; }
+.downloads { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; max-width: 58rem; margin-block: 2rem; }
 .download { display: flex; flex-direction: column; padding: 1.4rem; border: 1px solid #bed3c4; border-radius: .5rem; text-decoration: none; }
 .download:hover { border-color: #17684d; background: #f5faf6; }
 .download strong { font-size: 1.25rem; }
-footer { padding-block: 1.5rem; font-size: .9rem; color: #52665a; }
 @media (max-width: 700px) { .top-inner { align-items: flex-start; flex-direction: column; padding-block: 1rem; } .hero { grid-template-columns: 1fr; gap: 2rem; padding-block: 3rem; } .features { grid-template-columns: 1fr; gap: .5rem; } .downloads { grid-template-columns: 1fr; } }
 
 .unavailable { color: #64736a; background: #f5f7f5; }
+.app-links { color: #355a4d; font-weight: 650; }

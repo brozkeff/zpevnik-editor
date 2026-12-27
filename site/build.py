@@ -23,15 +23,19 @@ def download(version: str, platform: str, label: str, detail: str, packages: Pat
     else:
         source = packages / filename
         if not source.is_file():
-            return (
-                f'<div class="download unavailable"><strong>{label}</strong>'
-                '<span>Balíček není k dispozici</span></div>'
-            )
+            return unavailable(label, "Balíček zatím chybí")
         destination = OUTPUT / "downloads"
         destination.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, destination / filename)
         url = f"downloads/{filename}"
     return f'<a class="download" href="{url}"><strong>{label}</strong><span>{detail} →</span></a>'
+
+
+def unavailable(label: str, detail: str) -> str:
+    return (
+        f'<div class="download unavailable" aria-disabled="true"><strong>{label}</strong>'
+        f"<span>{detail}</span></div>"
+    )
 
 
 def main() -> None:
@@ -62,9 +66,12 @@ def main() -> None:
         "{{LINUX_DOWNLOAD}}",
         download(version, "linux-x86_64", "Linux", "Stáhnout ZIP · x86-64", packages),
     )
+    template = template.replace("{{MAC_DOWNLOAD}}", unavailable("macOS", "Připravuje se"))
     repository = "https://github.com/brozkeff/zpevnik-editor"
     source_url = f"{repository}/archive/refs/tags/{version}.zip" if args.version else repository
     template = template.replace("{{SOURCE_URL}}", source_url)
+    source_action = "Stáhnout ZIP →" if args.version else "GitHub →"
+    template = template.replace("{{SOURCE_ACTION}}", source_action)
     (OUTPUT / "index.html").write_text(template, encoding="utf-8")
     (OUTPUT / "prirucka.html").write_text(render(ROOT / "docs" / "user"), encoding="utf-8")
     for source, name in (
