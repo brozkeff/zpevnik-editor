@@ -1,22 +1,23 @@
-# 0001 SW stack projektu
+---
+status: "Superseded: by 0006 Python a Tk na různých systémech.md"
+date: 2026-12-26
+---
 
-- **Stav:** Přijato
-- **Datum:** 2026-12-26
+# 0001 Python a desktopové rozhraní
 
-## Kontext
+## Kontext a problém
 
-Projekt slouží k lokální úpravě, validaci, zálohování a slučování XML exportů z Android aplikací Zpěvník a Zpěvník+ (Karel Hovorka) na Windows. Je potřeba snadné spuštění bez složité instalace a minimální údržba.
+Pro úpravy exportů ve Windows potřebujeme lokální nástroj. Uživatel má aplikaci spustit bez ruční instalace knihoven pro grafické rozhraní.
+
+## Zvažované možnosti
+
+1. Použít Tkinter ze standardní knihovny.
+2. Přidat externí grafickou knihovnu, například PySide.
 
 ## Rozhodnutí
 
-- Jazyk a správa prostředí: **Python 3.15+** spravovaný přes **`uv`**.
-- Grafické rozhraní: **`tkinter` / `ttk`** (součást standardní knihovny).
-- Runtime závislosti: **žádné** (pouze Python stdlib).
-- Vývojové nástroje: **`pytest`** (testy) a **`ruff`** (lint/formát).
-- Spouštění: **`launcher.cmd`**, který spouští `uv run python -m zpevnik_editor`.
+Původní verze používá CPython 3.15 a Tkinter s ttk. Prostředí spravuje `uv`, ve Windows ho spouští `launcher.cmd`. Pro testy používáme pytest a pro kontrolu kódu Ruff.
 
 ## Důsledky
 
-- Rychlé spuštění a přenositelnost bez externích GUI frameworků (PyQt/PySide/Electron).
-- Jádro aplikace (`models`, `xml_io`, `validator`, `backups`, `dedup`, `merge`) je oddělené od GUI a snadno testovatelné.
-- Vzhled `tkinter` je jednodušší než webové/Qt UI, ale pro formulářový editor písní a tabulky plně dostačuje.
+Jádro aplikace lze testovat bez grafického prostředí. Vzhled a dostupná písma závisí na sestavení Tk. Požadavky na Python od verze 0.4.0 upravuje [ADR 0006](<0006 Python a Tk na různých systémech.md>).

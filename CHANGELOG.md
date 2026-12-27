@@ -4,8 +4,25 @@ Formát vychází z [Keep a Changelog](https://keepachangelog.com/cs/1.1.0/) a p
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-27
+
+### Added
+
+- Česká příručka se snímky obrazovky v nabídce Nápověda, pod klávesou F1 a v distribučním ZIP.
+- Spouštění ze zdrojů na macOS přes `launcher.sh`. Ověření na Macu s Apple Silicon zatím čeká.
+
+### Changed
+
+- Všech šest karet používá společné styly, písma a posuvníky tabulek.
+- Linux přednostně používá systémový Python s Tk kvůli vykreslování písma. Editor nyní podporuje Python od verze 3.10.
+- Správu dokumentu a historie jsme oddělili od okna editoru. Oba seznamy pro výběr písní sdílejí řazení a nastavení sloupců.
+
+
 ### Fixed
 
+- Při změně výběru editor chrání rozepsanou píseň. Uložení zahrne i změny ve formuláři. Filtrování a řazení už text nepřepíšou.
+- Po volbě Uložit jako zůstane při pohybu historií cílem nový soubor.
+- Změna vstupů pro sloučení zruší předchozí analýzu.
 - Sestavení na Windows a Linuxu již nepřegenerovává uložené ikony.
 
 ## [0.3.1] - 2026-12-27

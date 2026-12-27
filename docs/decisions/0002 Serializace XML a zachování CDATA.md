@@ -1,23 +1,23 @@
+---
+status: Accepted
+date: 2026-12-26
+---
+
 # 0002 Serializace XML a zachování CDATA
 
-- **Stav:** Přijato
-- **Datum:** 2026-12-26
+## Kontext a problém
 
-## Kontext
+Export používá jmenný prostor `http://zpevnik.net/InetSongDb.xsd`. Zápis přes `ElementTree.write()` neumožňuje přímo vytvářet sekce CDATA. Mezery v textu určují polohu akordů.
 
-Originální exporty `export.zpk.xml` používají namespace `http://zpevnik.net/InetSongDb.xsd`, všechny hodnoty elementů obalené v `<![CDATA[...]]>`, konkrétní pořadí tagů (`ID`, `lang`, `songtext`, `author`, `authorId`, `groupname`, `title`, volitelně `youtube`, `step`) a atributy `<playlist_song id='...' source_type='...' />` v apostrofech. Standardní `xml.etree.ElementTree.write()` neumí zapisovat sekce CDATA.
+## Zvažované možnosti
+
+1. Přidat knihovnu lxml.
+2. Číst pomocí ElementTree a zápis přizpůsobit formátu exportu.
 
 ## Rozhodnutí
 
-- Pro čtení použít standardní `xml.etree.ElementTree`.
-- Pro zápis použít vlastní lehký serializér v `xml_io.py`, který:
-  - zapisuje přesnou XML deklaraci a namespace z aplikace,
-  - balí hodnoty do `<![CDATA[...]]>` (s bezpečným rozdělením případného `]]>`),
-  - zachovává pořadí standardních i neznámých budoucích tagů,
-  - neupravuje bílé znaky uvnitř `songtext` (kvůli zarovnání akordů nad textem),
-  - zapisuje atomicky přes dočasný soubor a `os.replace()`.
+Modul `xml_io.py` čte XML pomocí ElementTree. Vlastní serializér zapisuje deklaraci, jmenný prostor a pole v pořadí `ID`, `lang`, `songtext`, `author`, `authorId`, `groupname`, `title`, případně `youtube` a `step`. Zachovává i další pole. Hodnoty balí do CDATA a výskyt `]]>` rozdělí mezi dvě sekce. Atributy odkazu `playlist_song` uzavírá do apostrofů.
 
 ## Důsledky
 
-- Není potřeba přidávat `lxml` jako runtime závislost.
-- Výstup je co nejbližší originálnímu exportu Android aplikace a bezpečný i pro případné budoucí XML tagy.
+Zarovnání akordů zůstane zachované. Soubor nahradíme přes `os.replace()` až po dokončení zápisu do dočasného souboru. Kompatibilitu vlastního zápisu ověřují testy opakovaného načtení.

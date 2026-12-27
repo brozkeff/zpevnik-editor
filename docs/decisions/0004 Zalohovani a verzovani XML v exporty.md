@@ -1,20 +1,23 @@
-# 0004 Zálohování a verzování XML v exporty
+---
+status: Accepted
+date: 2026-12-26
+---
 
-- **Stav:** Přijato
-- **Datum:** 2026-12-26
+# 0004 Historie exportů a záloh
 
-## Kontext
+## Kontext a problém
 
-Exporty z aplikace obsahují osobní sbírku písní a playlistů, jsou velké (~2,7 MB) a mají být mimo git (`exporty/` je v `.gitignore`). Současně je nutné mít před každou úpravou či sloučením obnovitelnou historii verzí.
+Osobní sbírky písní a playlistů nepatří do repozitáře. Uživatel potřebuje dohledat stav před přepsáním souboru i výsledek sloučení.
+
+## Zvažované možnosti
+
+1. Ponechat jedinou záložní kopii.
+2. Ukládat datované kopie s přehledem verzí.
 
 ## Rozhodnutí
 
-- Všechny exporty i automatické/ruční zálohy se ukládají do **`exporty/YYYY-MM-DD/`** (jedna složka pro den).
-- Soubory záloh nesou časové razítko a důvod v názvu: `<zaklad>_YYYY-MM-DD_HH-MM-SS_<duvod>.zpk.xml`.
-- Vedle záloh se v kořeni `exporty/` udržuje lehký `manifest.json` se SHA-256 otiskem, počty písní/playlistů, zdrojem a poznámkou uživatele.
-- Při shodném SHA-256 se nevytváří zbytečný duplicitní snapshot.
+Zálohy patří do `exporty/YYYY-MM-DD/`. Název `<základ>_YYYY-MM-DD_HH-MM-SS_<důvod>.zpk.xml` uvádí čas a důvod vzniku. V `exporty/manifest.json` evidujeme SHA-256, původ souboru, počty písní a playlistů a poznámku.
 
 ## Důsledky
 
-- Všechna uživatelská data a jejich verze jsou soustředěná na jednom místě (`exporty/`) a zůstávají mimo git.
-- Uživatel snadno dohledá den i přesný čas verze přímo v Průzkumníku i v záložce Zálohy v GUI.
+Pokud už stejný obsah existuje, můžeme kopii vynechat. Při přesunu historie je třeba přenést i manifest. Celý adresář zůstává mimo Git.

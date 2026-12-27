@@ -1,23 +1,23 @@
-# 0003 Identita písní a strategie merge
+---
+status: Accepted
+date: 2026-12-26
+---
 
-- **Stav:** Přijato
-- **Datum:** 2026-12-26
+# 0003 Identita písní při slučování
 
-## Kontext
+## Kontext a problém
 
-Analýza reálných exportů (`2026-11-14`, `2026-12-26`) ukázala, že samotné `ID` písně není unikátní (např. `555`, `hodinovy-hotel`, `vecer-krupavych-srdicek` existují pod různými zdroji `groupname`). Naopak kompozitní dvojice `(source_type, ID)` je unikátní a přesně odpovídá všem referencím v `<playlist_song>`. Navíc `authorId` není číselné – obsahuje slugy, hashe i `?`.
+V exportech z 14. listopadu a 26. prosince 2026 se například ID `555` vyskytuje u více zdrojů. Playlist ukládá u každého odkazu také zdroj. Pole `authorId` může obsahovat i text nebo otazník.
+
+## Zvažované možnosti
+
+1. Porovnávat písně jen podle ID.
+2. Použít stejnou dvojici údajů jako playlist.
 
 ## Rozhodnutí
 
-- Přirozený klíč písně je **`SongKey(source_type, song_id)`**, kde `source_type = groupname.strip("[]")`.
-- Merge dvou exportů (A, B) funguje ve 3 úrovních:
-  1. shoda klíče `(source_type, ID)` – identický záznam se sloučí automaticky, rozdílný jde do řešení konfliktů,
-  2. podobnostní shoda (normalizovaný název + interpret / podobnost textu) – pouze návrh kandidáta, nikdy automatické smazání,
-  3. unikátní záznamy z A nebo B – zahrnuty do výstupu (s možností vyloučení).
-- Při sloučení duplicitních písní se automaticky přemapují reference v playlistech.
-- Výstup merge se ukládá vždy do **nového XML souboru**.
+Klíčem je `SongKey(source_type, song_id)`. Zdroj získáme z `groupname` bez hranatých závorek. Shodné záznamy se stejným klíčem spojíme. Pokud se liší, rozhodne uživatel. Podobnost názvu, interpreta či textu slouží jen k návrhu duplicit. Samostatné záznamy lze z výsledku vyloučit.
 
 ## Důsledky
 
-- Nedochází k tiché ztrátě různých verzí stejné písně ani ke vzniku mrtvých referencí v playlistech.
-- Vstupní exporty A i B zůstávají vždy nedotčené.
+Při spojení duplicit upravíme odkazy v playlistech. Výsledek zapíšeme do nového XML podle [ADR 0002](<0002 Serializace XML a zachování CDATA.md>). Oba vstupy zůstanou beze změny.

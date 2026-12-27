@@ -1,0 +1,12 @@
+structure:
+  - heading:
+      pattern: '# .*'
+    children:
+      - heading:
+          pattern: '## Kontext a problém'
+      - heading:
+          pattern: '## Zvažované možnosti'
+      - heading:
+          pattern: '## Rozhodnutí'
+      - heading:
+          pattern: '## Důsledky'

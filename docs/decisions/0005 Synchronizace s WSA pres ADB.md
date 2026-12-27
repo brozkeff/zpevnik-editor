@@ -1,19 +1,23 @@
-# 0005 Synchronizace s WSA přes ADB
+---
+status: Accepted
+date: 2026-12-26
+---
 
-- **Stav:** Přijato
-- **Datum:** 2026-12-26
+# 0005 Přenos exportů přes ADB
 
-## Kontext
+## Kontext a problém
 
-Pro ověření upravené nebo sloučené databáze v originální aplikaci Zpěvník+ (`eu.karelhovorka.zpevnik.plus`) spuštěné ve Windows Subsystem for Android (WSA) se osvědčil přenos přes `adb push` / `adb pull` do cesty `/sdcard/Android/data/<package>/files/export.zpk.xml` (viz lokální skripty v `exporty/skripty/`).
+Upravené XML potřebujeme ověřit v původní aplikaci. Při práci s Windows Subsystem for Android (WSA) se osvědčily příkazy `adb push` a `adb pull`.
+
+## Zvažované možnosti
+
+1. Ponechat přenos v ručně spouštěných skriptech.
+2. Volat ADB z editoru.
 
 ## Rozhodnutí
 
-- Přidat modul `adb_sync.py` (pouze stdlib `subprocess`, bez `shell=True`) s automatickým hledáním `adb.exe` (v `PATH`, WinGet, Android SDK).
-- Přidat záložku **WSA / ADB** do GUI pro připojení (`127.0.0.1:58526`), volbu balíčku (`eu.karelhovorka.zpevnik.plus` / `eu.karelhovorka.zpevnik`), nahrání aktuální DB nebo vybraného souboru a stažení nového XML.
-- Stažené i nahrané snapshoty ukládat do `exporty/YYYY-MM-DD/` s časovým razítkem a registrovat do `manifest.json`.
+Modul `adb_sync.py` spouští ADB přes `subprocess` bez shellu. Ve Windows hledá `adb.exe` v PATH, ve WinGet a v Android SDK. Karta WSA / ADB nabízí adresu `127.0.0.1:58526` a balíčky `eu.karelhovorka.zpevnik.plus` a `eu.karelhovorka.zpevnik`. Přenos používá cestu `/sdcard/Android/data/<balíček>/files/export.zpk.xml`.
 
 ## Důsledky
 
-- Rychlý cyklus úprava → nahrání do WSA → test v originální aplikaci bez ručního kopírování skriptů.
-- Jádro `AdbClient` je testovatelné bez běžícího emulátoru díky injektovatelnému `runner`.
+Uživatel může odeslat otevřenou databázi nebo soubor. Stažené exporty a snímky odesílané databáze evidujeme podle [ADR 0004](<0004 Zalohovani a verzovani XML v exporty.md>). Při testování můžeme spouštění příkazů nahradit.

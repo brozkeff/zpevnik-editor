@@ -1,37 +1,37 @@
 # Editor Zpěvník / Zpěvník+
 
-Desktopový nástroj (Python 3.15+, `uv`, `tkinter`) pro úpravu, validaci, zálohování, deduplikaci a merge XML databází písní a playlistů z aplikací **Zpěvník** a **Zpěvník+** od Karla Hovorky.
+V editoru můžete upravit písně a playlisty ze Zpěvníku a Zpěvníku+ od Karla Hovorky. Otevře XML z telefonu, zkontroluje odkazy v playlistech a pomůže sloučit exporty ze dvou zařízení. Před přepsáním existujícího XML vytvoří zálohu.
 
-Autoři: Josef Malec a Martin Malec ([@brozkeff](https://github.com/brozkeff)).
+Autory editoru jsou Josef Malec a Martin Malec ([@brozkeff](https://github.com/brozkeff)).
 
-## Spuštění
+## První spuštění
 
-Na Windows spusťte [`launcher.cmd`](launcher.cmd), na Linuxu `./launcher.sh`. Na obou systémech je potřeba `uv` a Python s podporou Tkinteru. Na Linuxu je navíc potřeba grafické prostředí. Veškeré soubory i volby se zadávají graficky v okně aplikace.
+Rozbalte celý ZIP do složky, kam můžete zapisovat. Ve Windows spusťte `ZpevnikEditor.exe`, na Linuxu `./ZpevnikEditor`. Pokud při rozbalení zmizelo oprávnění ke spuštění, obnovte ho příkazem `chmod +x ZpevnikEditor`. Vedle programu vznikne složka `exporty` se zálohami.
 
-Ručně z terminálu:
+Otevřete export z telefonu. První upravenou verzi uložte přes **Uložit jako** pod novým názvem. **Použít změny** upraví píseň v paměti. **Uložit** zapíše do XML celý zpěvník včetně rozepsané písně.
 
-```powershell
-$env:PYTHONPATH = "src"
-uv run python -m zpevnik_editor
-```
+[Česká příručka se snímky obrazovky](docs/user/README.md) je v programu dostupná přes **Nápověda → Uživatelská příručka** nebo F1. V ZIP ji najdete také jako `prirucka.html`. Funguje bez internetu.
 
-Na Linuxu musí být pro synchronizaci Android zařízení dostupný `adb` v PATH nebo jej vyberte v aplikaci. WSA je prostředí Windows. Otevření složky záloh používá `xdg-open`.
+## Spuštění ze zdrojů
 
-## Sestavení
+Potřebujete [uv](https://docs.astral.sh/uv/), Python 3.10 nebo novější s Tkinterem a grafické prostředí. Při prvním spuštění uv připraví prostředí projektu.
 
-Na Windows použijte `scripts/build_exe.ps1`. Na Linuxu spusťte `./scripts/build_linux.sh`; skript vytvoří spustitelný soubor v `dist/` a ZIP s dokumentací v `release/`. PyInstaller sestavuje balíček pro systém a architekturu, na kterých běží.
+| Systém | Spuštění | Poznámka |
+| --- | --- | --- |
+| Windows | `launcher.cmd` | Spusťte z Průzkumníku nebo terminálu. |
+| Linux | `./launcher.sh` | Skript upřednostní systémový Python s Tk. Na Debianu a Ubuntu dodává Tk balíček `python3-tk`. |
+| macOS | `./launcher.sh` | Zatím bez ověření na Macu s Apple Silicon. Spouštějte z Terminálu. |
 
-## Hlavní funkce
+Pokud na Linuxu vidíte zubaté písmo, ověřte, že systémový Tk podporuje Xft. Konkrétní Python můžete vybrat příkazem `UV_PYTHON=/cesta/k/python3 ./launcher.sh`. Na Macu použijte Python s podporou Tk pro macOS. Otevření a uložení mají zkratky Cmd+O a Cmd+S.
 
-- Editace písní (metadata, `step`, `youtube`, text v monospace písmu) a správa playlistů.
-- Validace XML struktury, kompozitních klíčů `(source_type, ID)` a referencí v playlistech.
-- Deduplikace a merge exportů ze 2 zařízení do nového XML (vč. přemapování playlistů).
-- Lokální zálohy a verze ukládané do `exporty/YYYY-MM-DD/` s časovým razítkem v názvu.
-- Nahrání a stažení `export.zpk.xml` do/z WSA emulátoru (Zpěvník / Zpěvník+) přes ADB.
+ADB potřebujete pouze pro přímý přenos do Androidu. Editor hledá program v PATH a v běžných složkách Android SDK. Cestu můžete zadat na kartě **WSA / ADB**.
 
-## Struktura
+## Sestavení a kontrola
 
-- `src/zpevnik_editor/` – jádro (`models`, `xml_io`, `validator`, `backups`, `dedup`, `merge`, `adb_sync`) a `gui/`.
-- `tests/` – unit testy (`uv run pytest`).
-- `docs/decisions/` – architektonická rozhodnutí (ADR, zjednodušený MADR).
-- `apk/`, `exporty/` – lokální APK a exporty/zálohy XML (**mimo git**).
+Ve Windows spusťte v PowerShellu `./scripts/build_exe.ps1`. Na Linuxu použijte `./scripts/build_linux.sh` s nainstalovaným programem `zip`. PyInstaller vytvoří spustitelný soubor pro daný systém v `dist/` a skript připraví ZIP v `release/`. Pro macOS zatím balíček nevytváříme.
+
+Oba skripty před sestavením převádějí [zdroj příručky](docs/user/README.md) do HTML. Pro náhled spusťte `uv run python src/zpevnik_editor/guide.py` a otevřete `build/prirucka.html`. Obrázky ukládejte vedle Markdownu a odkazujte na ně relativní cestou.
+
+Kontrolu kódu spustíte přes `uv run ruff check src tests` a `ty check src`. Testy spustíte příkazem `uv run pytest -v`. Na Linuxu bez obrazovky použijte `xvfb-run -a uv run pytest -v`, aby proběhly i testy Tk.
+
+[Architektonická rozhodnutí](docs/decisions/) popisují formát XML, zálohování a chování editoru. Změny jednotlivých verzí najdete v [historii vydání](CHANGELOG.md).
