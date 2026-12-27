@@ -19,6 +19,10 @@ Formát vychází z [Keep a Changelog](https://keepachangelog.com/cs/1.1.0/) a p
 - Balíček pro Windows používá systémový Microsoft Visual C++ Redistributable (x64).
 - Web odkazuje na obě aplikace v Google Play a ukazuje náhled editoru ve 32 barvách.
 
+### Poznámka k vydání
+
+- Soupis SPDX pro Windows uvádí u LibTomMath revizi, ze které přibalený soubor pochází. Přesné číslo verze se nepodařilo ověřit.
+
 ## [0.4.1] - 2026-12-27
 
 ### Fixed
