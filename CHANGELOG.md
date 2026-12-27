@@ -4,6 +4,8 @@ Formát vychází z [Keep a Changelog](https://keepachangelog.com/cs/1.1.0/) a p
 
 ## [Unreleased]
 
+## [1.0.0-rc.1] - 2026-12-27
+
 ### Added
 
 - Místní náhled českého webu s příručkou, odkazy ke stažení a licencí EUPL 1.2.
@@ -14,6 +16,7 @@ Formát vychází z [Keep a Changelog](https://keepachangelog.com/cs/1.1.0/) a p
 
 - Spuštění ze zdrojů, testy a sestavení používají Python 3.15.
 - Linuxový balíček používá Tk s vyhlazováním písma přes Xft.
+- Web odkazuje na obě aplikace v Google Play a ukazuje náhled editoru ve 32 barvách.
 
 ## [0.4.1] - 2026-12-27
 

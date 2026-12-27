@@ -17,7 +17,8 @@ Před první značkou spusťte ručně workflow **Release** s volbou **audit**.
 Sestaví a zkontroluje oba balíčky a uloží je jako artefakty běhu.
 
 Po ověření kandidátů nastavte verzi `1.0.0`, aktualizujte lock a přesuňte
-hotové položky do nové datované sekce changelogu. Značka `v1.0.0` spustí
+hotové položky ze sekcí kandidátů a ze sekce `Unreleased` do datované sekce
+`1.0.0`. Značka `v1.0.0` spustí
 produkční vydání. GitHub Pages převezme web a příručku ze značky nejnovějšího
 produkčního vydání. Po chybě nasazení lze publikaci webu spustit ručně.
 
