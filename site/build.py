@@ -1,0 +1,79 @@
+"""Sestavení statického webu pro místní náhled i GitHub Pages."""
+
+from __future__ import annotations
+
+import argparse
+import re
+import shutil
+import sys
+import tomllib
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+OUTPUT = ROOT / "build" / "site"
+sys.path.insert(0, str(ROOT / "src"))
+
+from zpevnik_editor.guide import render  # noqa: E402
+
+
+def download(version: str, platform: str, label: str, detail: str, release: bool) -> str:
+    filename = f"zpevnik-editor-{version}-{platform}.zip"
+    if release:
+        url = f"https://github.com/brozkeff/zpevnik-editor/releases/download/{version}/{filename}"
+    else:
+        source = ROOT / "release" / filename
+        if not source.is_file():
+            return (
+                f'<div class="download unavailable"><strong>{label}</strong>'
+                '<span>Balíček není k dispozici</span></div>'
+            )
+        destination = OUTPUT / "downloads"
+        destination.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, destination / filename)
+        url = f"downloads/{filename}"
+    return f'<a class="download" href="{url}"><strong>{label}</strong><span>{detail} →</span></a>'
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--version",
+        help="Značka vydání (např. v1.0.0); pro místní náhled se použije verze projektu",
+    )
+    args = parser.parse_args()
+    with (ROOT / "pyproject.toml").open("rb") as source:
+        project_version = tomllib.load(source)["project"]["version"]
+    version = args.version or f"v{project_version}"
+    if not re.fullmatch(r"v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?", version):
+        parser.error("Verze musí mít podobu v1.2.3")
+    if args.version and (version != f"v{project_version}" or "-" in version):
+        parser.error("Web vydání musí odpovídat produkční značce projektu")
+
+    OUTPUT.mkdir(parents=True, exist_ok=True)
+    template = (ROOT / "site" / "index.html").read_text(encoding="utf-8")
+    template = template.replace("{{VERSION}}", version)
+    template = template.replace(
+        "{{WINDOWS_DOWNLOAD}}",
+        download(version, "win64", "Windows", "Stáhnout ZIP · 64 bitů", bool(args.version)),
+    )
+    template = template.replace(
+        "{{LINUX_DOWNLOAD}}",
+        download(version, "linux-x86_64", "Linux", "Stáhnout ZIP · x86-64", bool(args.version)),
+    )
+    repository = "https://github.com/brozkeff/zpevnik-editor"
+    source_url = f"{repository}/archive/refs/tags/{version}.zip" if args.version else repository
+    template = template.replace("{{SOURCE_URL}}", source_url)
+    (OUTPUT / "index.html").write_text(template, encoding="utf-8")
+    (OUTPUT / "prirucka.html").write_text(render(ROOT / "docs" / "user"), encoding="utf-8")
+    for source, name in (
+        (ROOT / "site" / "style.css", "style.css"),
+        (ROOT / "src" / "zpevnik_editor" / "assets" / "app_icon.png", "logo.png"),
+        (ROOT / "docs" / "user" / "pisne.png", "pisne.png"),
+        (ROOT / "LICENSE.cs", "LICENSE.cs"),
+    ):
+        shutil.copyfile(source, OUTPUT / name)
+    print(f"Web sestaven do {OUTPUT} ({version})")
+
+
+if __name__ == "__main__":
+    main()
