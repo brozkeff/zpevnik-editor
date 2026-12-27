@@ -7,13 +7,19 @@ shift 2
 
 for image in "$@"; do
     echo "==> Kontrola $image"
-    docker run --rm -i --mount "type=bind,src=$archive,dst=/editor.zip,readonly" \
-        "$image" sh -eu -s -- "$version" <<'CONTAINER'
+    # Xvfb běží na runneru, kontejner potřebuje jen grafické knihovny klienta.
+    xvfb-run -a sh -eu -c '
+        docker run --rm -i --hostname "$(hostname)" \
+            --mount "type=bind,src=$1,dst=/editor.zip,readonly" \
+            --mount "type=bind,src=/tmp/.X11-unix,dst=/tmp/.X11-unix,readonly" \
+            --mount "type=bind,src=$XAUTHORITY,dst=/xauthority,readonly" \
+            -e DISPLAY -e XAUTHORITY=/xauthority "$2" sh -eu -s -- "$3"
+    ' smoke "$archive" "$image" "$version" <<'CONTAINER'
 export DEBIAN_FRONTEND=noninteractive
 export LC_ALL=C.UTF-8
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends \
-    fonts-dejavu-core libxft2 libxss1 unzip x11-utils xauth xvfb
+    fonts-dejavu-core libxft2 libxss1 unzip x11-utils
 for tool in python python3 uv; do
     if command -v "$tool"; then
         echo "Testovací obraz obsahuje $tool" >&2
@@ -23,7 +29,6 @@ done
 mkdir /tmp/editor
 unzip -q /editor.zip -d /tmp/editor
 cd /tmp/editor/zpevnik-editor-v"$1"-linux-x86_64
-xvfb-run -a sh -eu -s -- "$1" <<'DISPLAY'
 export HOME=/tmp
 LD_DEBUG=libs ./ZpevnikEditor > /tmp/launch.log 2>&1 &
 app=$!
@@ -39,6 +44,5 @@ for attempt in $(seq 1 30); do
 done
 tail -60 /tmp/launch.log >&2
 exit 1
-DISPLAY
 CONTAINER
 done

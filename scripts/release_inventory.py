@@ -196,12 +196,18 @@ def main():
         collect(args.stage, args.platform)
         return
     record = args.stage / "third-party" / "components.json"
+    files = {
+        path.relative_to(args.stage.parent).as_posix(): path
+        for path in args.stage.rglob("*")
+        if path.is_file()
+    }
     with ZipFile(args.zip) as archive:
-        for path in args.stage.rglob("*"):
-            if path.is_file():
-                entry = path.relative_to(args.stage.parent).as_posix()
-                if archive.read(entry) != path.read_bytes():
-                    raise SystemExit(f"Obsah ZIP neodpovídá připravenému souboru: {entry}")
+        members = [item.filename for item in archive.infolist() if not item.is_dir()]
+        if len(members) != len(files) or set(members) != files.keys():
+            raise SystemExit("Seznam souborů v ZIP neodpovídá připravenému balíčku")
+        for entry, path in files.items():
+            if archive.read(entry) != path.read_bytes():
+                raise SystemExit(f"Obsah ZIP neodpovídá připravenému souboru: {entry}")
     with (ROOT / "pyproject.toml").open("rb") as project:
         version = tomllib.load(project)["project"]["version"]
     write_sbom(args.zip, version, args.platform, json.loads(record.read_text(encoding="utf-8")))
