@@ -2,7 +2,9 @@ name: Release
 
 on:
   push:
+    branches: [main]
     tags: ['v*']
+    paths: ['.github/workflows/release.yml']
   workflow_dispatch:
     inputs:
       operation:
@@ -126,7 +128,7 @@ jobs:
 
   publish:
     needs: [validate, build]
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-22.04
     permissions:
       contents: write
@@ -183,7 +185,8 @@ jobs:
     needs: [validate, publish]
     if: >-
       always() &&
-      ((github.event_name == 'push' && needs.publish.result == 'success' &&
+      ((github.event_name == 'push' && github.ref_type == 'tag' &&
+      needs.publish.result == 'success' &&
       needs.validate.outputs.prerelease == 'false') || inputs.operation == 'pages')
     runs-on: ubuntu-22.04
     permissions:
