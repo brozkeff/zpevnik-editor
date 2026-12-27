@@ -68,7 +68,7 @@ def main() -> None:
     for source, name in (
         (ROOT / "site" / "style.css", "style.css"),
         (ROOT / "src" / "zpevnik_editor" / "assets" / "app_icon.png", "logo.png"),
-        (ROOT / "docs" / "user" / "pisne.png", "pisne.png"),
+        (ROOT / "docs" / "screenshot.png", "screenshot.png"),
         (ROOT / "LICENSE.cs", "LICENSE.cs"),
     ):
         shutil.copyfile(source, OUTPUT / name)

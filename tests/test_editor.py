@@ -7,6 +7,7 @@ from unittest.mock import Mock
 
 import pytest
 
+from zpevnik_editor import __version__
 from zpevnik_editor.gui.app import EditorApp
 from zpevnik_editor.models import Song
 from zpevnik_editor.xml_io import load_database, save_database
@@ -26,6 +27,10 @@ def editor(tmp_path, monkeypatch):
     yield root
     root.destroy()
     assert not errors
+
+
+def test_window_title_uses_current_version(editor):
+    assert editor.title().startswith(f"Editor Zpěvník / Zpěvník+ v{__version__}")
 
 
 @pytest.mark.parametrize("answer", [True, False, None])

@@ -2,7 +2,13 @@
 
 V editoru můžete upravit písně a playlisty ze Zpěvníku a Zpěvníku+ od Karla Hovorky. Otevře XML z telefonu, zkontroluje odkazy v playlistech a pomůže sloučit exporty ze dvou zařízení. Před přepsáním existujícího XML vytvoří zálohu.
 
-Autory editoru jsou Josef Malec a Martin Malec ([@brozkeff](https://github.com/brozkeff)).
+**[Web projektu a česká příručka](https://brozkeff.github.io/zpevnik-editor/)** ·
+**[Stáhnout nejnovější vydání](https://github.com/brozkeff/zpevnik-editor/releases/latest)**
+
+![Editor Zpěvník se seznamem písní a formulářem pro úpravy](docs/screenshot.png)
+
+Editor vyvíjejí Martin Malec, Josef Malec a přispěvatelé. Jde o neoficiální
+projekt poskytovaný bez záruky, nezávislý na [aplikacích Karla Hovorky](https://karel-hovorka.eu/zpevnik/).
 
 ## První spuštění
 
@@ -14,12 +20,12 @@ Otevřete export z telefonu. První upravenou verzi uložte přes **Uložit jako
 
 ## Spuštění ze zdrojů
 
-Potřebujete [uv](https://docs.astral.sh/uv/), Python 3.10 nebo novější s Tkinterem a grafické prostředí. Při prvním spuštění uv připraví prostředí projektu.
+Potřebujete [uv](https://docs.astral.sh/uv/), Python 3.15 s Tkinterem a grafické prostředí. Při prvním spuštění uv připraví prostředí projektu.
 
 | Systém | Spuštění | Poznámka |
 | --- | --- | --- |
 | Windows | `launcher.cmd` | Spusťte z Průzkumníku nebo terminálu. |
-| Linux | `./launcher.sh` | Skript upřednostní systémový Python s Tk. Na Debianu a Ubuntu dodává Tk balíček `python3-tk`. |
+| Linux | `./launcher.sh` | Pokud systém nabízí Python 3.15 s Tk, skript ho upřednostní. |
 | macOS | `./launcher.sh` | Zatím bez ověření na Macu s Apple Silicon. Spouštějte z Terminálu. |
 
 Pokud na Linuxu vidíte zubaté písmo, ověřte, že systémový Tk podporuje Xft. Konkrétní Python můžete vybrat příkazem `UV_PYTHON=/cesta/k/python3 ./launcher.sh`. Na Macu použijte Python s podporou Tk pro macOS. Otevření a uložení mají zkratky Cmd+O a Cmd+S.
@@ -32,6 +38,22 @@ Ve Windows spusťte v PowerShellu `./scripts/build_exe.ps1`. Na Linuxu použijte
 
 Oba skripty před sestavením převádějí [zdroj příručky](docs/user/README.md) do HTML. Pro náhled spusťte `uv run python src/zpevnik_editor/guide.py` a otevřete `build/prirucka.html`. Obrázky ukládejte vedle Markdownu a odkazujte na ně relativní cestou.
 
-Kontrolu kódu spustíte přes `uv run ruff check src tests` a `ty check src`. Testy spustíte příkazem `uv run pytest -v`. Na Linuxu bez obrazovky použijte `xvfb-run -a uv run pytest -v`, aby proběhly i testy Tk.
+Kontrolu kódu spustíte přes `uv run ruff check src tests` a `uv run ty check src`. Testy spustíte příkazem `uv run pytest -v`. Na Linuxu bez obrazovky použijte `xvfb-run -a uv run pytest -v`, aby proběhly i testy Tk.
+
+## Náhled webu
+
+```sh
+uv run --locked python site/build.py
+uv run --locked python -m http.server 8765 --bind 127.0.0.1 --directory build/site
+```
+
+Otevřete [místní náhled](http://127.0.0.1:8765/). Postup pro vydání a ověření
+podpisů najdete v [návodu k vydávání](docs/releasing.md).
+
+## Licence a hlášení problémů
+
+Editor je dostupný pod licencí EUPL 1.2 v [českém](LICENSE.cs) i [anglickém](LICENSE) znění.
+Chybu nahlaste přes [GitHub Issues](https://github.com/brozkeff/zpevnik-editor/issues).
+Pro bezpečnostní zranitelnosti použijte [soukromé hlášení](SECURITY.md).
 
 [Architektonická rozhodnutí](docs/decisions/) popisují formát XML, zálohování a chování editoru. Změny jednotlivých verzí najdete v [historii vydání](CHANGELOG.md).
