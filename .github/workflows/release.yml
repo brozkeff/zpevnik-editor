@@ -12,6 +12,10 @@ on:
         type: choice
         options: [audit, pages]
         default: audit
+      pages_tag:
+        description: Published release tag for Pages (blank selects latest stable)
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -238,16 +242,22 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
-      - name: Resolve current latest release
+      - name: Resolve release for Pages
         id: latest
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          REQUESTED_TAG: ${{ inputs.pages_tag }}
         run: |
           set -euo pipefail
-          release=$(gh api "repos/$GH_REPO/releases/latest")
-          tag=$(jq -er '.tag_name' <<< "$release")
-          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ -n "$REQUESTED_TAG" ]]; then
+            [[ "$REQUESTED_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$ ]]
+            release=$(gh api "repos/$GH_REPO/releases/tags/$REQUESTED_TAG")
+          else
+            release=$(gh api "repos/$GH_REPO/releases/latest")
+          fi
+          tag=$(jq -er 'select(.draft == false) | .tag_name' <<< "$release")
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$ ]]
           for platform in win64 linux-x86_64; do
             jq -e --arg zip "zpevnik-editor-$tag-$platform.zip" \
               'any(.assets[]; .name == $zip and .state == "uploaded")' <<< "$release" > /dev/null
@@ -256,6 +266,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ steps.latest.outputs.tag }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: pages-tools
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.15.2'
@@ -263,7 +277,9 @@ jobs:
       - name: Build website
         env:
           TAG: ${{ steps.latest.outputs.tag }}
-        run: uv run --locked python site/build.py --version "$TAG"
+        run: |
+          cp pages-tools/site/build.py site/build.py
+          uv run --locked python site/build.py --version "$TAG"
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:

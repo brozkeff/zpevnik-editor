@@ -51,12 +51,13 @@ def main() -> None:
     version = args.version or f"v{project_version}"
     if not re.fullmatch(r"v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?", version):
         parser.error("Verze musí mít podobu v1.2.3")
-    if args.version and (version != f"v{project_version}" or "-" in version):
-        parser.error("Web vydání musí odpovídat produkční značce projektu")
+    if args.version and version != f"v{project_version}":
+        parser.error("Web vydání musí odpovídat značce projektu")
 
     OUTPUT.mkdir(parents=True, exist_ok=True)
     template = (ROOT / "site" / "index.html").read_text(encoding="utf-8")
-    template = template.replace("{{VERSION}}", version)
+    label = f"{version} · Zkušební vydání" if "-" in version else version
+    template = template.replace("{{VERSION}}", label)
     packages = None if args.version else args.packages_dir
     template = template.replace(
         "{{WINDOWS_DOWNLOAD}}",
@@ -70,6 +71,11 @@ def main() -> None:
     repository = "https://github.com/brozkeff/zpevnik-editor"
     source_url = f"{repository}/archive/refs/tags/{version}.zip" if args.version else repository
     template = template.replace("{{SOURCE_URL}}", source_url)
+    if args.version and "-" in version:
+        template = template.replace(
+            f'{repository}/releases/latest">Nejnovější vydání',
+            f'{repository}/releases/tag/{version}">Poznámky k vydání',
+        )
     source_action = "Stáhnout ZIP →" if args.version else "GitHub →"
     template = template.replace("{{SOURCE_ACTION}}", source_action)
     (OUTPUT / "index.html").write_text(template, encoding="utf-8")
