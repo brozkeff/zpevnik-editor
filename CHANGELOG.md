@@ -4,6 +4,17 @@ Formát vychází z [Keep a Changelog](https://keepachangelog.com/cs/1.1.0/) a p
 
 ## [Unreleased]
 
+### Added
+
+- Místní náhled českého webu s příručkou, odkazy ke stažení a licencí EUPL 1.2.
+- Sestavení vydání pro Windows a Linux přes GitHub Actions, soupis součástí SPDX a podpisy Sigstore.
+- Oficiální české znění licence EUPL 1.2 a postup pro soukromé hlášení zranitelností.
+
+### Changed
+
+- Spuštění ze zdrojů, testy a sestavení používají Python 3.15.
+- Linuxový balíček používá Tk s vyhlazováním písma přes Xft.
+
 ## [0.4.1] - 2026-12-27
 
 ### Fixed

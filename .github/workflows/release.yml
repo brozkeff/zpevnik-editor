@@ -1,0 +1,228 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Build and audit packages or redeploy the latest website
+        type: choice
+        options: [audit, pages]
+        default: audit
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-and-pages
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    if: github.event_name == 'push' || inputs.operation == 'audit'
+    runs-on: ubuntu-22.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.15.2'
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - id: version
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+          PYTHONPATH: src
+        run: |
+          uv run --locked python - <<'PY'
+          import os, re, tomllib
+          from pathlib import Path
+          from zpevnik_editor import __version__
+          project = tomllib.loads(Path('pyproject.toml').read_text(encoding='utf-8'))['project']['version']
+          tag = os.environ['TAG'] or f'v{project}'
+          match = re.fullmatch(r'v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:0|[1-9A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9A-Za-z-][0-9A-Za-z-]*))*)?', tag)
+          if not match or any(part.isdigit() and len(part) > 1 and part.startswith('0') for part in tag.partition('-')[2].split('.') if part):
+              raise SystemExit(f'Invalid release tag: {tag}')
+          version = tag[1:]
+          if version != project or version != __version__:
+              raise SystemExit(f'Version mismatch: tag={version}, pyproject={project}, package={__version__}')
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
+              print(f'version={version}', file=output)
+              print(f'prerelease={str("-" in version).lower()}', file=output)
+          PY
+
+  build:
+    needs: validate
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            platform: linux
+            suffix: linux-x86_64
+          - os: windows-latest
+            platform: windows
+            suffix: win64
+    runs-on: ${{ matrix.os }}
+    env:
+      UV_MANAGED_PYTHON: '1'
+      UV_PYTHON: '3.15.2'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv python install "$UV_PYTHON"
+        shell: bash
+      - run: uv sync --locked --group release
+      - name: Install Linux Tk headers
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y tcl-dev tk-dev fonts-dejavu-core
+      - name: Stage Linux
+        if: runner.os == 'Linux'
+        env:
+          ZPEVNIK_STAGE_ONLY: '1'
+        run: sh scripts/build_linux.sh
+      - name: Stage Windows
+        if: runner.os == 'Windows'
+        env:
+          ZPEVNIK_STAGE_ONLY: '1'
+        run: ./scripts/build_exe.ps1
+      - name: Inventory stage
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            export PYTHONPATH="$PWD/build/linux-tk"
+            runner=(xvfb-run -a)
+          else
+            runner=()
+          fi
+          "${runner[@]}" uv run --locked --group release python scripts/release_inventory.py --platform '${{ matrix.platform }}' --stage 'build/zpevnik-editor-v${{ needs.validate.outputs.version }}-${{ matrix.suffix }}'
+      - name: Package Linux
+        if: runner.os == 'Linux'
+        env:
+          ZPEVNIK_PACKAGE_ONLY: '1'
+        run: sh scripts/build_linux.sh
+      - name: Package Windows
+        if: runner.os == 'Windows'
+        env:
+          ZPEVNIK_PACKAGE_ONLY: '1'
+        run: ./scripts/build_exe.ps1
+      - name: Generate SPDX
+        shell: bash
+        run: uv run --locked --group release python scripts/release_inventory.py --platform '${{ matrix.platform }}' --stage 'build/zpevnik-editor-v${{ needs.validate.outputs.version }}-${{ matrix.suffix }}' --zip 'release/zpevnik-editor-v${{ needs.validate.outputs.version }}-${{ matrix.suffix }}.zip'
+      - name: Test Linux ZIP without Python
+        if: runner.os == 'Linux'
+        env:
+          VERSION: ${{ needs.validate.outputs.version }}
+        run: >-
+          sh scripts/smoke_linux.sh "release/zpevnik-editor-v$VERSION-linux-x86_64.zip"
+          "$VERSION" ubuntu:22.04 ubuntu:24.04 ubuntu:26.04 debian:12 debian:13
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ matrix.platform }}
+          path: release/*
+          if-no-files-found: error
+
+  publish:
+    needs: [validate, build]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: release-*
+          path: release
+          merge-multiple: true
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Sign and verify assets
+        env:
+          IDENTITY: https://github.com/${{ github.repository }}/.github/workflows/release.yml@${{ github.ref }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(release/*.zip release/*.spdx.json)
+          [[ ${#files[@]} -eq 4 ]] || { echo 'Expected two ZIPs and two SPDX documents' >&2; exit 1; }
+          for file in "${files[@]}"; do
+            cosign sign-blob --yes --bundle "$file.sigstore.json" "$file"
+            cosign verify-blob --bundle "$file.sigstore.json" --certificate-identity "$IDENTITY" --certificate-oidc-issuer https://token.actions.githubusercontent.com "$file"
+          done
+      - name: Create or recover draft and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          PRERELEASE: ${{ needs.validate.outputs.prerelease }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" --json isDraft --jq .isDraft > /tmp/release-draft; then
+            [[ $(cat /tmp/release-draft) == true ]] || { echo 'Release already published' >&2; exit 1; }
+          else
+            args=(--draft --verify-tag --title "$TAG" --generate-notes)
+            [[ "$PRERELEASE" == true ]] && args+=(--prerelease)
+            gh release create "$TAG" "${args[@]}"
+          fi
+          gh release upload "$TAG" release/* --clobber
+          args=(--draft=false)
+          if [[ "$PRERELEASE" == true ]]; then
+            args+=(--prerelease --latest=false)
+          else
+            latest=$(gh release list --json tagName,isLatest --jq '.[] | select(.isLatest) | .tagName')
+            if [[ -z "$latest" || $(printf '%s\n%s\n' "$TAG" "$latest" | sort -V | tail -n 1) == "$TAG" ]]; then
+              args+=(--latest=true)
+            else
+              args+=(--latest=false)
+            fi
+          fi
+          gh release edit "$TAG" "${args[@]}"
+
+  pages:
+    needs: [validate, publish]
+    if: >-
+      always() &&
+      ((github.event_name == 'push' && needs.publish.result == 'success' &&
+      needs.validate.outputs.prerelease == 'false') || inputs.operation == 'pages')
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Resolve current latest release
+        id: latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          release=$(gh api "repos/$GH_REPO/releases/latest")
+          tag=$(jq -er '.tag_name' <<< "$release")
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          for platform in win64 linux-x86_64; do
+            jq -e --arg zip "zpevnik-editor-$tag-$platform.zip" \
+              'any(.assets[]; .name == $zip and .state == "uploaded")' <<< "$release" > /dev/null
+          done
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.latest.outputs.tag }}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.15.2'
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Build website
+        env:
+          TAG: ${{ steps.latest.outputs.tag }}
+        run: uv run --locked python site/build.py --version "$TAG"
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: build/site
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        id: deploy

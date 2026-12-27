@@ -16,12 +16,12 @@ sys.path.insert(0, str(ROOT / "src"))
 from zpevnik_editor.guide import render  # noqa: E402
 
 
-def download(version: str, platform: str, label: str, detail: str, release: bool) -> str:
+def download(version: str, platform: str, label: str, detail: str, packages: Path | None) -> str:
     filename = f"zpevnik-editor-{version}-{platform}.zip"
-    if release:
+    if packages is None:
         url = f"https://github.com/brozkeff/zpevnik-editor/releases/download/{version}/{filename}"
     else:
-        source = ROOT / "release" / filename
+        source = packages / filename
         if not source.is_file():
             return (
                 f'<div class="download unavailable"><strong>{label}</strong>'
@@ -40,6 +40,7 @@ def main() -> None:
         "--version",
         help="Značka vydání (např. v1.0.0); pro místní náhled se použije verze projektu",
     )
+    parser.add_argument("--packages-dir", type=Path, default=ROOT / "release")
     args = parser.parse_args()
     with (ROOT / "pyproject.toml").open("rb") as source:
         project_version = tomllib.load(source)["project"]["version"]
@@ -52,13 +53,14 @@ def main() -> None:
     OUTPUT.mkdir(parents=True, exist_ok=True)
     template = (ROOT / "site" / "index.html").read_text(encoding="utf-8")
     template = template.replace("{{VERSION}}", version)
+    packages = None if args.version else args.packages_dir
     template = template.replace(
         "{{WINDOWS_DOWNLOAD}}",
-        download(version, "win64", "Windows", "Stáhnout ZIP · 64 bitů", bool(args.version)),
+        download(version, "win64", "Windows", "Stáhnout ZIP · 64 bitů", packages),
     )
     template = template.replace(
         "{{LINUX_DOWNLOAD}}",
-        download(version, "linux-x86_64", "Linux", "Stáhnout ZIP · x86-64", bool(args.version)),
+        download(version, "linux-x86_64", "Linux", "Stáhnout ZIP · x86-64", packages),
     )
     repository = "https://github.com/brozkeff/zpevnik-editor"
     source_url = f"{repository}/archive/refs/tags/{version}.zip" if args.version else repository

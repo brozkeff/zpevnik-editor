@@ -28,7 +28,11 @@ Potřebujete [uv](https://docs.astral.sh/uv/), Python 3.15 s Tkinterem a grafick
 | Linux | `./launcher.sh` | Pokud systém nabízí Python 3.15 s Tk, skript ho upřednostní. |
 | macOS | `./launcher.sh` | Zatím bez ověření na Macu s Apple Silicon. Spouštějte z Terminálu. |
 
-Pokud na Linuxu vidíte zubaté písmo, ověřte, že systémový Tk podporuje Xft. Konkrétní Python můžete vybrat příkazem `UV_PYTHON=/cesta/k/python3 ./launcher.sh`. Na Macu použijte Python s podporou Tk pro macOS. Otevření a uložení mají zkratky Cmd+O a Cmd+S.
+Linuxový ZIP používá Tk s vyhlazováním písma přes Xft. Při spuštění ze zdrojů
+můžete pro stejný výsledek připravit rozšíření Tkinter příkazem
+`uv run --locked sh scripts/linux_tk.sh build/linux-tk`. Konkrétní Python
+můžete vybrat příkazem `UV_PYTHON=/cesta/k/python3 ./launcher.sh`.
+Na Macu použijte Python s podporou Tk pro macOS. Otevření a uložení mají zkratky Cmd+O a Cmd+S.
 
 ADB potřebujete pouze pro přímý přenos do Androidu. Editor hledá program v PATH a v běžných složkách Android SDK. Cestu můžete zadat na kartě **WSA / ADB**.
 

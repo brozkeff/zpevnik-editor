@@ -7,6 +7,8 @@ uv run --locked python site/build.py
 ```
 
 Otevřete `build/site/index.html` v prohlížeči. Náhled použije verzi z `pyproject.toml` a dostupné ZIPy této verze z `release/` zkopíruje do `build/site/downloads/`. Chybějící balíčky označí jako nedostupné.
+Přepínačem `--packages-dir <adresář>` můžete použít čerstvý lokální ZIP
+z jiného adresáře. Linuxový sestavovací skript respektuje `ZPEVNIK_RELEASE_DIR`.
 
 Pro sestavení webu k vydané značce předejte její název:
 
