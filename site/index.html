@@ -32,12 +32,14 @@
       <p class="eyebrow">Verze {{VERSION}}</p><h2>Stáhnout editor</h2>
       <p>Stáhněte ZIP pro svůj počítač, celý ho rozbalte a spusťte editor. Podrobnosti najdete v <a href="prirucka.html">příručce</a>.</p>
       <div class="downloads">
-        {{WINDOWS_DOWNLOAD}}
+        <div class="download-card">
+          {{WINDOWS_DOWNLOAD}}
+          <a class="download-prerequisite" href="https://aka.ms/vc14/vc_redist.x64.exe">Předtím nainstalujte Microsoft MSVC odsud</a>
+        </div>
         {{LINUX_DOWNLOAD}}
         {{MAC_DOWNLOAD}}
         <a class="download" href="{{SOURCE_URL}}"><strong>Zdrojový kód v Pythonu</strong><span>{{SOURCE_ACTION}}</span></a>
       </div>
-      <p>Ve Windows je potřeba <a href="https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170">Microsoft Visual C++ Redistributable (x64)</a>.</p>
       <p><a href="https://github.com/brozkeff/zpevnik-editor/releases/latest">Nejnovější vydání</a> · <a href="https://github.com/brozkeff/zpevnik-editor/releases">Všechna vydání</a></p>
     </section>
     <section class="band" id="o-projektu"><div class="wrap section">

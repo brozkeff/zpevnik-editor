@@ -25,9 +25,13 @@ h2 { font-size: 1.65rem; }
 .section { padding-block: 4rem; }
 .section > p { max-width: 70ch; }
 .downloads { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; max-width: 58rem; margin-block: 2rem; }
-.download { display: flex; flex-direction: column; padding: 1.4rem; border: 1px solid #bed3c4; border-radius: .5rem; text-decoration: none; }
-.download:hover { border-color: #17684d; background: #f5faf6; }
+.download, .download-card { border: 1px solid #bed3c4; border-radius: .5rem; }
+.download { display: flex; flex-direction: column; padding: 1.4rem; text-decoration: none; }
+.download:hover, .download-card:hover, .download-card:focus-within { border-color: #17684d; background: #f5faf6; }
 .download strong { font-size: 1.25rem; }
+.download-card > .download { border: 0; padding-bottom: .5rem; }
+.download-card > .download:hover { background: transparent; }
+.download-prerequisite { display: block; margin: 0 1.4rem 1.4rem; font-size: .85rem; }
 @media (max-width: 700px) { .top-inner { align-items: flex-start; flex-direction: column; padding-block: 1rem; } .hero { grid-template-columns: 1fr; gap: 2rem; padding-block: 3rem; } .features { grid-template-columns: 1fr; gap: .5rem; } .downloads { grid-template-columns: 1fr; } }
 
 .unavailable { color: #64736a; background: #f5f7f5; }
