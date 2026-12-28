@@ -14,7 +14,7 @@ Po jeho schválení a schválení zveřejnění nastavte v repozitáři jako zdr
 GitHub Pages možnost **GitHub Actions**. Ověřte soukromé hlášení zranitelností
 v nastavení **Security** a nastavte popis repozitáře podle `pyproject.toml`.
 Před první značkou spusťte ručně workflow **Release** s volbou **audit**.
-Sestaví a zkontroluje oba balíčky a uloží je jako artefakty běhu.
+Sestaví a zkontroluje všechny tři balíčky a uloží je jako artefakty běhu.
 
 Po ověření kandidátů nastavte verzi `1.0.0`, aktualizujte lock a přesuňte
 hotové položky ze sekcí kandidátů a ze sekce `Unreleased` do datované sekce
@@ -24,7 +24,7 @@ produkčního vydání. Po chybě nasazení lze publikaci webu spustit ručně.
 
 ## Kontrola závislostí
 
-Vydáváme Windows x64 a Linux x86_64. Linuxový balíček stavíme na Ubuntu
+Vydáváme Windows x64, Linux x86_64 a macOS arm64. Linuxový balíček stavíme na Ubuntu
 22.04. Runner zůstane na této verzi do konce její podpory. Sestavení potřebuje kompilátor C a vývojové balíčky `tcl-dev` a
 `tk-dev`. Rozšíření Tkinter pro Python 3.15 se při sestavení propojí
 s Tcl/Tk 8.6. Systém dodává glibc a grafické knihovny včetně Xft a fontconfig.
@@ -39,6 +39,10 @@ k systémovým adresářům Windows, odkud se runtime načte.
 Soupis součástí Windows vychází z vydání Python Build Standalone
 `20261201` pro CPython 3.15.2. Při změně sestavení ověřte znovu původ
 souborů, jejich otisky a licenční texty.
+
+Distribuce pro Apple Silicon se sestavuje na runneru `macos-26`. PyInstaller
+používá Python 3.15.2 spravovaný přes uv a přibaluje Tcl/Tk. Kontrola ověří
+místní podpis aplikace (ad hoc) a její spuštění z rozbaleného ZIPu.
 
 Při sestavení se nejprve vytvoří obsah ZIPu. Kontrola třídí položky z
 PyInstalleru, kopíruje licenční texty do `third-party/` a zastaví vydání,

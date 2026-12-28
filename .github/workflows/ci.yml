@@ -13,18 +13,24 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, windows-latest]
+        os: [ubuntu-22.04, windows-latest, macos-26]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: runner.os != 'macOS'
         with:
           python-version: '3.15.2'
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - if: runner.os == 'macOS'
+        run: |
+          uv python install 3.15.2
+          echo 'UV_PYTHON=3.15.2' >> "$GITHUB_ENV"
+          echo 'UV_MANAGED_PYTHON=1' >> "$GITHUB_ENV"
       - run: uv sync --locked
       - run: uv run --locked ruff check src tests
       - run: uv run --locked ty check src
       - if: runner.os == 'Linux'
         run: xvfb-run -a uv run --locked pytest -v
-      - if: runner.os == 'Windows'
+      - if: runner.os != 'Linux'
         run: uv run --locked pytest -v

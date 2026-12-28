@@ -71,6 +71,9 @@ jobs:
           - os: windows-latest
             platform: windows
             suffix: win64
+          - os: macos-26
+            platform: macos
+            suffix: macos-arm64
     runs-on: ${{ matrix.os }}
     env:
       UV_MANAGED_PYTHON: '1'
@@ -97,6 +100,7 @@ jobs:
           ZPEVNIK_STAGE_ONLY: '1'
         run: ./scripts/build_exe.ps1
       - name: Inventory stage
+        if: runner.os != 'macOS'
         shell: bash
         run: |
           if [[ "$RUNNER_OS" == Linux ]]; then
@@ -117,8 +121,16 @@ jobs:
           ZPEVNIK_PACKAGE_ONLY: '1'
         run: ./scripts/build_exe.ps1
       - name: Generate SPDX
+        if: runner.os != 'macOS'
         shell: bash
         run: uv run --locked --group release python scripts/release_inventory.py --platform '${{ matrix.platform }}' --stage 'build/zpevnik-editor-v${{ needs.validate.outputs.version }}-${{ matrix.suffix }}' --zip 'release/zpevnik-editor-v${{ needs.validate.outputs.version }}-${{ matrix.suffix }}.zip'
+      - name: Build and test macOS ZIP
+        if: runner.os == 'macOS'
+        env:
+          VERSION: ${{ needs.validate.outputs.version }}
+        run: |
+          sh scripts/build_macos.sh
+          sh scripts/smoke_macos.sh "release/zpevnik-editor-v$VERSION-macos-arm64.zip"
       - name: Test Linux ZIP without Python
         if: runner.os == 'Linux'
         env:
@@ -179,12 +191,17 @@ jobs:
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       - name: Sign and verify assets
         env:
+          TAG: ${{ github.ref_name }}
           IDENTITY: https://github.com/${{ github.repository }}/.github/workflows/release.yml@${{ github.ref }}
         run: |
           set -euo pipefail
           shopt -s nullglob
           files=(release/*.zip release/*.spdx.json)
-          [[ ${#files[@]} -eq 4 ]] || { echo 'Expected two ZIPs and two SPDX documents' >&2; exit 1; }
+          for suffix in win64 linux-x86_64 macos-arm64; do
+            test -f "release/zpevnik-editor-$TAG-$suffix.zip"
+            test -f "release/zpevnik-editor-$TAG-$suffix.spdx.json"
+          done
+          [[ ${#files[@]} -eq 6 ]] || { echo 'Expected three ZIPs and three SPDX documents' >&2; exit 1; }
           for file in "${files[@]}"; do
             cosign sign-blob --yes --bundle "$file.sigstore.json" "$file"
             cosign verify-blob --bundle "$file.sigstore.json" --certificate-identity "$IDENTITY" --certificate-oidc-issuer https://token.actions.githubusercontent.com "$file"

@@ -67,7 +67,12 @@ def main() -> None:
         "{{LINUX_DOWNLOAD}}",
         download(version, "linux-x86_64", "Linux", "Stáhnout ZIP · x86-64", packages),
     )
-    template = template.replace("{{MAC_DOWNLOAD}}", unavailable("macOS", "Připravuje se"))
+    mac_download = unavailable("macOS", "Připravuje se")
+    if (ROOT / "scripts" / "macos_bundle.spec").is_file():
+        mac_download = download(
+            version, "macos-arm64", "macOS", "Stáhnout ZIP · Apple Silicon", packages,
+        )
+    template = template.replace("{{MAC_DOWNLOAD}}", mac_download)
     repository = "https://github.com/brozkeff/zpevnik-editor"
     source_url = f"{repository}/archive/refs/tags/{version}.zip" if args.version else repository
     template = template.replace("{{SOURCE_URL}}", source_url)
