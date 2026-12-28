@@ -12,7 +12,14 @@ projekt poskytovaný bez záruky, nezávislý na [aplikacích Karla Hovorky](htt
 
 ## První spuštění
 
-Rozbalte celý ZIP do složky, kam můžete zapisovat. Ve Windows spusťte `ZpevnikEditor.exe`, na Linuxu `./ZpevnikEditor`. Pokud při rozbalení zmizelo oprávnění ke spuštění, obnovte ho příkazem `chmod +x ZpevnikEditor`. Vedle programu vznikne složka `exporty` se zálohami.
+Rozbalte celý ZIP do složky, kam můžete zapisovat. Ve Windows spusťte `ZpevnikEditor.exe`, na Linuxu `./ZpevnikEditor`. Pokud při rozbalení zmizelo oprávnění ke spuštění, obnovte ho příkazem `chmod +x ZpevnikEditor`. Vedle programu ve Windows a Linuxu vznikne složka `exporty` se zálohami.
+
+Na Macu s Apple Silicon rozbalte ZIP ve Finderu a otevřete `ZpevnikEditor.app`.
+Zálohy najdete v `~/Library/Application Support/ZpevnikEditor/exporty`.
+Aplikace má místní podpis (ad hoc) a Apple ji nenotarizoval. Pokud macOS
+zablokuje první spuštění, ověřte původ staženého ZIPu a v **Nastavení systému
+→ Soukromí a zabezpečení** použijte **Přesto otevřít**. Podrobnosti uvádí
+[podpora Apple](https://support.apple.com/cs-cz/102445).
 
 Windows potřebují [Microsoft Visual C++ Redistributable v14 (x64)](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170). Pokud ho už máte, stačí rozbalit ZIP.
 
@@ -28,7 +35,7 @@ Potřebujete [uv](https://docs.astral.sh/uv/), Python 3.15 s Tkinterem a grafick
 | --- | --- | --- |
 | Windows | `launcher.cmd` | Spusťte z Průzkumníku nebo terminálu. |
 | Linux | `./launcher.sh` | Pokud systém nabízí Python 3.15 s Tk, skript ho upřednostní. |
-| macOS | `./launcher.sh` | Zatím bez ověření na Macu s Apple Silicon. Spouštějte z Terminálu. |
+| macOS | `./launcher.sh` | Ověřeno na Apple Silicon. Spouštějte z Terminálu. |
 
 Linuxový ZIP používá Tk s vyhlazováním písma přes Xft. Při spuštění ze zdrojů
 můžete pro stejný výsledek připravit rozšíření Tkinter příkazem
@@ -40,7 +47,7 @@ ADB potřebujete pouze pro přímý přenos do Androidu. Editor hledá program v
 
 ## Sestavení a kontrola
 
-Ve Windows spusťte v PowerShellu `./scripts/build_exe.ps1`. Na Linuxu použijte `./scripts/build_linux.sh` s nainstalovaným programem `zip`. PyInstaller vytvoří spustitelný soubor pro daný systém v `dist/` a skript připraví ZIP v `release/`. Pro macOS zatím balíček nevytváříme.
+Ve Windows spusťte v PowerShellu `./scripts/build_exe.ps1`. Na Linuxu použijte `./scripts/build_linux.sh` s nainstalovaným programem `zip`. PyInstaller vytvoří spustitelný soubor pro daný systém v `dist/` a skript připraví ZIP v `release/`. Na Apple Silicon použijte `./scripts/build_macos.sh`. Výsledný ZIP obsahuje aplikaci `.app`, příručku a licence. Vedle ZIPu vznikne soupis SPDX.
 
 Oba skripty před sestavením převádějí [zdroj příručky](docs/user/README.md) do HTML. Pro náhled spusťte `uv run python src/zpevnik_editor/guide.py` a otevřete `build/prirucka.html`. Obrázky ukládejte vedle Markdownu a odkazujte na ně relativní cestou.
 

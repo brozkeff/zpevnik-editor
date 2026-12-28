@@ -25,7 +25,7 @@ def write_sbom(
     zip_path = Path(zip_path)
     if zip_path.suffix.lower() != ".zip" or not zip_path.is_file():
         raise ValueError(f"Not a release ZIP: {zip_path}")
-    if platform not in {"linux", "windows"} or not version:
+    if platform not in {"linux", "macos", "windows"} or not version:
         raise ValueError("A version and a supported platform are required")
     for component in components:
         if any(not component.get(key) for key in ("name", "version", "supplier", "license", "url")):

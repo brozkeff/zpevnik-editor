@@ -14,6 +14,8 @@ def is_frozen() -> bool:
 def app_base_dir() -> Path:
     """Kořenová složka pro uživatelská data (mimo `_MEIPASS` kontejner při onefile)."""
     if is_frozen():
+        if sys.platform == "darwin":
+            return Path.home() / "Library" / "Application Support" / "ZpevnikEditor"
         return Path(sys.executable).resolve().parent
     return Path.cwd()
 

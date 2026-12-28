@@ -4,6 +4,16 @@ Formát vychází z [Keep a Changelog](https://keepachangelog.com/cs/1.1.0/) a p
 
 ## [Unreleased]
 
+## [1.0.0-rc.2] - 2026-12-28
+
+### Added
+
+- Distribuční ZIP s aplikací pro macOS na Apple Silicon, soupisem SPDX a postupem prvního spuštění.
+
+### Fixed
+
+- Aplikace na macOS zapisuje zálohy do uživatelské složky Application Support.
+
 ## [1.0.0-rc.1] - 2026-12-27
 
 ### Added

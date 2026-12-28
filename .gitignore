@@ -15,6 +15,7 @@ build/
 release/
 *.spec
 !scripts/linux_bundle.spec
+!scripts/macos_bundle.spec
 !scripts/ZpevnikEditor.spec
 .pytest_cache/
 .ruff_cache/

@@ -25,7 +25,7 @@ PYTHON = Path(sys.base_prefix).resolve()
 
 def entries(filename, platform):
     """PyInstaller ukládá seznamy zdrojů jako literály Pythonu."""
-    directory = WORK if platform == "windows" else WORK.with_name("linux_bundle")
+    directory = WORK if platform == "windows" else WORK.with_name(f"{platform}_bundle")
     toc = ast.literal_eval((directory / filename).read_text(encoding="utf-8"))
     for section in toc:
         if isinstance(section, list):
@@ -90,16 +90,16 @@ def classify(name, source, kind, platform, reviewed, windows_files):
     if path.resolve().is_relative_to(PYTHON):
         if kind == "PYMODULE" and "site-packages" not in path.parts:
             return "cpython"
-        if basename in {"libpython3.15.so.1.0", "python315.dll", "python3.dll"}:
+        if basename in {"libpython3.15.so.1.0", "python315.dll", "python3.dll", "libpython3.15.dylib"}:
             return "cpython"
         if basename.startswith("_tkinter.") or basename == "_tkinter.pyd":
             return "cpython"
         if normalized.startswith(("_tcl_data/", "tcl9/")) or basename in {
-            "libtcl9.0.so", "tcl90.dll", "tcl9.0.dll",
+            "libtcl9.0.so", "libtcl9.0.dylib", "tcl90.dll", "tcl9.0.dll",
         }:
             return "tcl"
         if normalized.startswith("_tk_data/") or basename in {
-            "libtcl9tk9.0.so", "tcl9tk90.dll", "tk90.dll", "tk9.0.dll",
+            "libtcl9tk9.0.so", "libtcl9tk9.0.dylib", "tcl9tk90.dll", "tk90.dll", "tk9.0.dll",
         }:
             return "tk"
     return None
@@ -167,9 +167,12 @@ def collect(stage, platform):
 
     found = {"pyinstaller"}
     unknown = []
-    for filename in ("PKG-00.toc", "PYZ-00.toc"):
+    filenames = ["PKG-00.toc", "PYZ-00.toc"]
+    if platform == "macos":
+        filenames.append("COLLECT-00.toc")
+    for filename in filenames:
         for name, source, kind in entries(filename, platform):
-            if kind in {"OPTION", "DEPENDENCY", "SYMLINK"}:
+            if kind in {"OPTION", "DEPENDENCY", "SYMLINK", "EXECUTABLE"}:
                 continue
             key = classify(name, source, kind, platform, reviewed_files, windows_files)
             if key is None:
@@ -201,7 +204,7 @@ def collect(stage, platform):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--platform", required=True, choices=("linux", "windows"))
+    parser.add_argument("--platform", required=True, choices=("linux", "macos", "windows"))
     parser.add_argument("--stage", required=True, type=Path)
     parser.add_argument("--zip", type=Path)
     args = parser.parse_args()
@@ -214,14 +217,15 @@ def main():
     files = {
         path.relative_to(args.stage.parent).as_posix(): path
         for path in args.stage.rglob("*")
-        if path.is_file()
+        if path.is_file() or path.is_symlink()
     }
     with ZipFile(args.zip) as archive:
         members = [item.filename for item in archive.infolist() if not item.is_dir()]
         if len(members) != len(files) or set(members) != files.keys():
             raise SystemExit("Seznam souborů v ZIP neodpovídá připravenému balíčku")
         for entry, path in files.items():
-            if archive.read(entry) != path.read_bytes():
+            expected = str(path.readlink()).encode() if path.is_symlink() else path.read_bytes()
+            if archive.read(entry) != expected:
                 raise SystemExit(f"Obsah ZIP neodpovídá připravenému souboru: {entry}")
     with (ROOT / "pyproject.toml").open("rb") as project:
         version = tomllib.load(project)["project"]["version"]

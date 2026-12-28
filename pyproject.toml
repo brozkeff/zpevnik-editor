@@ -1,6 +1,6 @@
 [project]
 name = "zpevnik-editor"
-version = "1.0.0-rc.1"
+version = "1.0.0-rc.2"
 authors = [{ name = "Martin Malec" }, { name = "Josef Malec" }, { name = "Přispěvatelé" }]
 description = "Desktopová aplikace pro správu a úpravy XML exportů zpěvníků z Android aplikací Zpěvník a Zpěvník+ Karla Hovorky"
 readme = "README.md"
