@@ -61,7 +61,7 @@ def main() -> None:
     packages = None if args.version else args.packages_dir
     template = template.replace(
         "{{WINDOWS_DOWNLOAD}}",
-        download(version, "win64", "Windows", "Stáhnout ZIP · 64 bitů", packages),
+        download(version, "win64", "Windows", "Stáhnout ZIP · x86-64", packages),
     )
     template = template.replace(
         "{{LINUX_DOWNLOAD}}",
