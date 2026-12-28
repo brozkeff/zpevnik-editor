@@ -19,8 +19,10 @@ Sestaví a zkontroluje všechny tři balíčky a uloží je jako artefakty běhu
 Po ověření kandidátů nastavte verzi `1.0.0`, aktualizujte lock a přesuňte
 hotové položky ze sekcí kandidátů a ze sekce `Unreleased` do datované sekce
 `1.0.0`. Značka `v1.0.0` spustí
-produkční vydání. GitHub Pages převezme web a příručku ze značky nejnovějšího
-produkčního vydání. Po chybě nasazení lze publikaci webu spustit ručně.
+produkční vydání. Po zveřejnění vydání nebo kandidáta GitHub Pages nasadí web
+a příručku přímo z jeho značky. Stránka kandidáta odkazuje na jeho vlastní ZIPy.
+Při ručním nasazení zadejte značku kandidáta do pole `pages_tag`. Prázdné pole
+vybere nejnovější produkční vydání.
 
 ## Kontrola závislostí
 
@@ -42,7 +44,9 @@ souborů, jejich otisky a licenční texty.
 
 Distribuce pro Apple Silicon se sestavuje na runneru `macos-26`. PyInstaller
 používá Python 3.15.2 spravovaný přes uv a přibaluje Tcl/Tk. Kontrola ověří
-místní podpis aplikace (ad hoc) a její spuštění z rozbaleného ZIPu.
+místní podpis aplikace (ad hoc) a její spuštění z rozbaleného ZIPu. Kandidát
+1.0.0-rc.2 prošel i ručním ověřením spuštění ze zdrojů a z aplikace na
+skutečném Macu s Apple Silicon.
 
 Při sestavení se nejprve vytvoří obsah ZIPu. Kontrola třídí položky z
 PyInstalleru, kopíruje licenční texty do `third-party/` a zastaví vydání,

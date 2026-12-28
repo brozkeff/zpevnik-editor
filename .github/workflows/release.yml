@@ -244,12 +244,11 @@ jobs:
           gh release edit "$TAG" "${args[@]}"
 
   pages:
-    needs: [validate, publish]
+    needs: publish
     if: >-
       always() &&
       ((github.event_name == 'push' && github.ref_type == 'tag' &&
-      needs.publish.result == 'success' &&
-      needs.validate.outputs.prerelease == 'false') || inputs.operation == 'pages')
+      needs.publish.result == 'success') || inputs.operation == 'pages')
     runs-on: ubuntu-22.04
     permissions:
       contents: read
@@ -264,7 +263,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          REQUESTED_TAG: ${{ inputs.pages_tag }}
+          REQUESTED_TAG: ${{ github.ref_type == 'tag' && github.ref_name || inputs.pages_tag }}
         run: |
           set -euo pipefail
           if [[ -n "$REQUESTED_TAG" ]]; then
@@ -291,6 +290,17 @@ jobs:
         with:
           python-version: '3.15.2'
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Verify macOS download
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ steps.latest.outputs.tag }}
+        run: |
+          if [[ -f scripts/macos_bundle.spec ]]; then
+            gh api "repos/$GH_REPO/releases/tags/$TAG" |
+              jq -e --arg zip "zpevnik-editor-$TAG-macos-arm64.zip" \
+                'any(.assets[]; .name == $zip and .state == "uploaded")' > /dev/null
+          fi
       - name: Build website
         env:
           TAG: ${{ steps.latest.outputs.tag }}

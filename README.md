@@ -15,7 +15,8 @@ projekt poskytovaný bez záruky, nezávislý na [aplikacích Karla Hovorky](htt
 Rozbalte celý ZIP do složky, kam můžete zapisovat. Ve Windows spusťte `ZpevnikEditor.exe`, na Linuxu `./ZpevnikEditor`. Pokud při rozbalení zmizelo oprávnění ke spuštění, obnovte ho příkazem `chmod +x ZpevnikEditor`. Vedle programu ve Windows a Linuxu vznikne složka `exporty` se zálohami.
 
 Na Macu s Apple Silicon rozbalte ZIP ve Finderu a otevřete `ZpevnikEditor.app`.
-Zálohy najdete v `~/Library/Application Support/ZpevnikEditor/exporty`.
+Na skutečném Macu s Apple Silicon jsme ověřili spuštění balíčku i spuštění
+ze zdrojů přes `launcher.sh`. Zálohy najdete v `~/Library/Application Support/ZpevnikEditor/exporty`.
 Aplikace má místní podpis (ad hoc) a Apple ji nenotarizoval. Pokud macOS
 zablokuje první spuštění, ověřte původ staženého ZIPu a v **Nastavení systému
 → Soukromí a zabezpečení** použijte **Přesto otevřít**. Podrobnosti uvádí
